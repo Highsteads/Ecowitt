@@ -6,9 +6,14 @@
 #              Compatible with Ecowitt, Fine Offset, Ambient Weather, Froggit,
 #              Aercus Instruments, Bresser and other brands using the same protocol.
 #              Tested with: Ecowitt HP2561 (7-in-1 Wi-Fi Solar Weather Station)
-# Author:      CliveS & Claude Fable 5.1
-# Date:        11-09-2026
-# Version:     2.5.5
+# Author:      CliveS & Claude Fable 5.1; Claude Opus 5.5 (2.5.6)
+# Date:        23-09-2026
+# Version:     2.5.6
+#
+# v2.5.6 (23-09-2026): KEEP THE UPLOAD CHURN OUT OF SQL LOGGER. deviceStartComm
+#   merges lastUpdate (all devices) plus runtime and lastUpdateAgeSec (gateway)
+#   into each device's `sqlLoggerIgnoreStates` shared prop -- never replacing the
+#   user's own entries, never narrowing "*". Real readings log as before.
 #
 # v2.4.2 (21-07-2026): shared plugin_utils.py refreshed to v1.3 — the
 # estate-wide propagation of the four Appliance Monitor deep-review fixes.
@@ -170,6 +175,32 @@ DEVICE_TYPE_WIND         = "ecowittWind"
 DEVICE_TYPE_RAIN         = "ecowittRain"
 DEVICE_TYPE_SOLAR        = "ecowittSolar"
 DEVICE_TYPE_MULTICHANNEL = "ecowittMultiChannel"
+
+# v2.5.6: states rewritten on every gateway upload (~8 s) that carry no history
+# worth keeping. SQL Logger reads the comma-separated `sqlLoggerIgnoreStates`
+# shared prop (case-insensitive) and skips these columns. Without it, a row went
+# into SQL Logger's history for every upload even when no reading had changed:
+# ~10,000 a day per sensor device and ~15,000 for the gateway, 1.6-2.5 million
+# rows each since April, which made SQL Logger's daily prune hold its single DB
+# lock long enough to drop other devices' history writes.
+SQL_LOGGER_CHURN_STATES      = ("lastUpdate",)
+SQL_LOGGER_CHURN_STATES_MAIN = ("lastUpdate", "runtime", "lastUpdateAgeSec")
+
+
+def merge_sql_logger_ignore(existing, extra):
+    """Return the new sqlLoggerIgnoreStates value, or None when nothing changes.
+
+    Keeps every entry the user already listed, in their order, and appends the
+    missing churn states. "*" (ignore the whole device) is left as it is.
+    """
+    current = [t.strip() for t in str(existing or "").split(",") if t.strip()]
+    if len(current) == 1 and current[0] == "*":
+        return None
+    have = {t.lower() for t in current}
+    missing = [t for t in extra if t.lower() not in have]
+    if not missing:
+        return None
+    return ", ".join(current + missing)
 DEVICE_TYPE_SOIL         = "ecowittSoil"
 DEVICE_TYPE_PM25         = "ecowittPM25"
 DEVICE_TYPE_LIGHTNING    = "ecowittLightning"
@@ -1983,6 +2014,26 @@ class Plugin(indigo.PluginBase):
             dev.updateStateOnServer("deviceOnline", True)
         except Exception:
             pass
+        self._keep_churn_out_of_sql_logger(dev)
+
+
+    def _keep_churn_out_of_sql_logger(self, dev):
+        """v2.5.6: see SQL_LOGGER_CHURN_STATES. Writes only when something is
+        missing, so a restart re-checks every device without rewriting it."""
+        extra = (SQL_LOGGER_CHURN_STATES_MAIN if dev.deviceTypeId == DEVICE_TYPE_MAIN
+                 else SQL_LOGGER_CHURN_STATES)
+        try:
+            shared = dev.sharedProps
+            merged = merge_sql_logger_ignore(shared.get("sqlLoggerIgnoreStates", ""), extra)
+            if merged is None:
+                return
+            shared["sqlLoggerIgnoreStates"] = merged
+            dev.replaceSharedPropsOnServer(shared)
+            if self.debug:
+                log(f"{dev.name}: SQL Logger now skips {merged}")
+        except Exception as exc:
+            log(f"{dev.name}: could not set the SQL Logger ignore list ({exc}); "
+                f"history keeps a row for every upload", "WARNING")
 
 
     def deviceStopComm(self, dev):

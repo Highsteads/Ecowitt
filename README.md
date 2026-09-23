@@ -9,7 +9,7 @@ Indigo plugin for Ecowitt weather stations — discovers indoor/outdoor sensors,
 
 *Developed and tested on Indigo 2025.2 / Python 3.13. Older Indigo releases that meet the minimum API version above should also work — the API floor is what Indigo's plugin loader actually checks.*
 **Bundle ID:** `com.clives.indigoplugin.ecowitt`
-**Version:** 2.5.5
+**Version:** 2.5.6
 
 ---
 
@@ -95,6 +95,8 @@ it survives a restart. It defaults to ON.
 
 ## Recent changes
 
+
+**v2.5.6** - **The weather station no longer fills SQL Logger's history with a row for every upload.** Each time the station sends its readings, about every eight seconds, every Ecowitt device records the time, and SQL Logger was saving a whole history row for that alone - about 10,000 rows a day per sensor, even when nothing had changed. The plugin now tells SQL Logger to skip that time on every device, and the gateway's running-time counters too. Real readings such as temperature, wind and rain are logged exactly as before, anything you already told SQL Logger to skip is kept, and existing history is untouched.
 
 **v2.5.5** - **The gateway was showing its clock an hour behind the rest through British Summer Time.** The Main Gateway device took the time straight from the station's own report, and that field is in UTC and arrives with a `+` where the space should be - so it read "2026-09-13+08:04:35" while the five sensors beside it all read 09:04:35, which looks exactly like a gateway that has stopped reporting. It is now converted to your local time and written the same way as every other device. Nothing was wrong with the station's clock.
 
