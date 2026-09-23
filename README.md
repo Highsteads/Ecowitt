@@ -9,7 +9,7 @@ Indigo plugin for Ecowitt weather stations — discovers indoor/outdoor sensors,
 
 *Developed and tested on Indigo 2025.2 / Python 3.13. Older Indigo releases that meet the minimum API version above should also work — the API floor is what Indigo's plugin loader actually checks.*
 **Bundle ID:** `com.clives.indigoplugin.ecowitt`
-**Version:** 2.5.6
+**Version:** 2.5.7
 
 ---
 
@@ -95,6 +95,8 @@ it survives a restart. It defaults to ON.
 
 ## Recent changes
 
+
+**v2.5.7** - **A dropped upload is now a warning, not an error.** Now and then the weather station gives up on one upload part-way through - the connection resets or times out - and the next one arrives a few seconds later with nothing lost. The plugin logged each of these as an error, which set off error alerts for something that needs no attention. They now log as a warning that says what happened in plain English. Any other fault still logs as an error.
 
 **v2.5.6** - **The weather station no longer fills SQL Logger's history with a row for every upload.** Each time the station sends its readings, about every eight seconds, every Ecowitt device records the time, and SQL Logger was saving a whole history row for that alone - about 10,000 rows a day per sensor, even when nothing had changed. The plugin now tells SQL Logger to skip that time on every device, and the gateway's running-time counters too. Real readings such as temperature, wind and rain are logged exactly as before, anything you already told SQL Logger to skip is kept, and existing history is untouched.
 

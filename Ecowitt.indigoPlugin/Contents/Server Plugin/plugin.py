@@ -6,9 +6,15 @@
 #              Compatible with Ecowitt, Fine Offset, Ambient Weather, Froggit,
 #              Aercus Instruments, Bresser and other brands using the same protocol.
 #              Tested with: Ecowitt HP2561 (7-in-1 Wi-Fi Solar Weather Station)
-# Author:      CliveS & Claude Fable 5.1; Claude Opus 5.5 (2.5.6)
+# Author:      CliveS & Claude Fable 5.1; Claude Opus 5.5 (2.5.6, 2.5.7)
 # Date:        23-09-2026
-# Version:     2.5.6
+# Version:     2.5.7
+#
+# v2.5.7 (23-09-2026): A DROPPED UPLOAD IS A WARNING, NOT AN ERROR. The gateway
+#   sometimes abandons one upload mid-request (connection reset, broken pipe,
+#   timeout) and the next lands seconds later. handle_client caught everything
+#   at ERROR, so each one paged via Log_Error_Watch. Those four now log at
+#   WARNING in plain English; every other fault stays ERROR.
 #
 # v2.5.6 (23-09-2026): KEEP THE UPLOAD CHURN OUT OF SQL LOGGER. deviceStartComm
 #   merges lastUpdate (all devices) plus runtime and lastUpdateAgeSec (gateway)
@@ -167,6 +173,15 @@ UPDATE_FOLDER_ID = 0
 # stalled or oversized push can never wedge a handler thread or exhaust memory.
 HTTP_CLIENT_TIMEOUT    = 10
 HTTP_MAX_REQUEST_BYTES = 256 * 1024
+
+# A gateway that gives up on one upload part-way through (connection reset,
+# broken pipe, read timeout) is not a fault: the next upload arrives about
+# eight seconds later. Seen at ~03:01 on 06-Sep and 17-Sep-2026. These log at
+# WARNING so Log_Error_Watch records them without paging. A gateway that has
+# really gone quiet is caught by the Main Gateway's Stale / Offline status, so
+# no consecutive-drop counter is needed here.
+TRANSIENT_CLIENT_ERRORS = (ConnectionResetError, BrokenPipeError,
+                           ConnectionAbortedError, TimeoutError)
 
 DEVICE_TYPE_MAIN         = "ecowittMain"
 DEVICE_TYPE_OUTDOOR      = "ecowittOutdoor"
@@ -865,6 +880,11 @@ class Plugin(indigo.PluginBase):
 
             client_socket.sendall(b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nOK")
 
+        except TRANSIENT_CLIENT_ERRORS as e:
+            # socket.timeout is TimeoutError from Python 3.10 on.
+            log(f"The weather station at {client_address[0]} dropped one upload "
+                f"part-way through ({e}). Nothing is lost for long: the next one "
+                f"normally arrives within a few seconds.", "WARNING")
         except Exception as e:
             log(f"Error handling client: {e}", "ERROR")
         finally:
