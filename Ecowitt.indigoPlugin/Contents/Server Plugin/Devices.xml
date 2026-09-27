@@ -777,6 +777,11 @@
                 <TriggerLabel>Temperature</TriggerLabel>
                 <ControlPageLabel>Temperature</ControlPageLabel>
             </State>
+            <State id="temperatureUnit">
+                <ValueType>String</ValueType>
+                <TriggerLabel>Temperature Unit</TriggerLabel>
+                <ControlPageLabel>Temp Unit</ControlPageLabel>
+            </State>
             <State id="humidity">
                 <ValueType>Number</ValueType>
                 <TriggerLabel>Humidity %</TriggerLabel>
@@ -842,6 +847,11 @@
                 <ValueType>String</ValueType>
                 <TriggerLabel>EC Unit</TriggerLabel>
                 <ControlPageLabel>EC Unit</ControlPageLabel>
+            </State>
+            <State id="battery">
+                <ValueType>Integer</ValueType>
+                <TriggerLabel>Battery %</TriggerLabel>
+                <ControlPageLabel>Battery %</ControlPageLabel>
             </State>
             <State id="lastUpdate">
                 <ValueType>String</ValueType>

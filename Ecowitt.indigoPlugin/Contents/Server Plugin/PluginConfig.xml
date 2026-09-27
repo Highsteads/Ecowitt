@@ -120,7 +120,7 @@
 
     <Field id="includeStationInName" type="checkbox" defaultValue="false">
         <Label>Include Station ID in Name:</Label>
-        <Description>Append last 6 chars of PASSKEY to device names — useful if running multiple gateways.</Description>
+        <Description>Adds the PASSKEY's last 6 characters to every new device name. It does not keep gateways apart.</Description>
     </Field>
 
     <Field id="deviceSep" type="separator"/>
@@ -215,7 +215,7 @@
         <Label>Enable Timestamp in Logs:</Label>
     </Field>
     <Field id="label_enableTimestampLogging_info" type="label">
-        <Label>Prefix all log messages with [HH:MM:SS]. Disable if you prefer Indigo's own column timestamps only. Also toggleable from the Plugin menu.</Label>
+        <Label>Prefix all log messages with [HH:MM:SS.mmm]. Disable if you prefer Indigo's own column timestamps only. Also toggleable from the Plugin menu.</Label>
     </Field>
 
     <Field id="showDebugInfo" type="checkbox" defaultValue="false">

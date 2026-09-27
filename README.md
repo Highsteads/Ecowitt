@@ -2,7 +2,7 @@
 
 **Bring your Ecowitt weather station's readings into Indigo, straight over your home network.**
 
-**Version:** 2.5.7 | **Author:** CliveS & Claude | **Needs:** Indigo 2023.2 or later
+**Version:** 2.6.0 | **Author:** CliveS & Claude | **Needs:** Indigo 2023.2 or later
 
 **[Read the full guide](https://highsteads.github.io/Ecowitt/)** — setting up, what everything means, and what to do when something goes wrong.
 
@@ -56,11 +56,11 @@ The [full guide](https://highsteads.github.io/Ecowitt/) goes through each step, 
 
 ## What's new
 
+**v2.6.0** — Fixes found while writing the guide. A WH52 soil sensor gets one device, not two. The WH46's temperature follows your units. **Include Station ID in Name** labels every new device. A sensor that stays silent after a restart shows offline. **Rain Rate Unit** is filled in.
+
 **v2.5.7** — A dropped upload is a warning, not an error. Now and then the gateway gives up on one upload part-way through and the next one arrives a few seconds later with nothing lost, so it no longer sets off error alerts. Any other fault still logs as an error.
 
 **v2.5.6** — SQL Logger no longer saves a history row for every upload. The plugin tells SQL Logger to skip each device's **Last Update**, which changes with every upload, and the gateway's **Runtime** and **Seconds Since Last Update**. Real readings are logged exactly as before.
-
-**v2.5.5** — The Main Gateway's **Last Update** is in local time, rather than an hour behind the other devices through British Summer Time.
 
 Every version is listed in the [version history](https://highsteads.github.io/Ecowitt/changelog.html).
 

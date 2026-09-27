@@ -32,12 +32,10 @@ Several useful figures are not in the station's readings, so the plugin works th
 
 ## Noticing when the station goes quiet
 
-Once a minute the plugin checks how long it has been since each device last heard from its sensor.
+Once a minute the plugin checks how long it has been since each device last heard from its sensor. A device that has heard nothing since the plugin last started is counted from when the plugin started.
 
 - When a sensor has sent nothing for longer than **Stale Data Timeout**, its **Device Online** turns false and the Event Log has one warning saying so. It turns true again as soon as a reading arrives.
 - The Main Gateway's **Connection Status** reads **Live**, **Stale** once the gateway has been quiet for longer than **Stale Data Timeout**, and **Offline** after three times that. Its **Seconds Since Last Update** counts up every minute in between.
-
-The check only covers sensors that have reported since the plugin last started.
 
 ## Keeping SQL Logger's history useful
 

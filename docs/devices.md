@@ -14,7 +14,7 @@ Every device also shows:
 | Shown as | What it means |
 |---|---|
 | **Last Update** | The date and time of the latest reading, such as `2026-09-27 09:15:04`. |
-| **Device Online** | True while readings keep arriving. It turns false when a sensor that has reported since the plugin last started then sends nothing for longer than **Stale Data Timeout** — five minutes to start with. |
+| **Device Online** | True while readings keep arriving. It turns false when a sensor sends nothing for longer than **Stale Data Timeout** — five minutes to start with — including a sensor that has sent nothing since the plugin last started. |
 
 ## Ecowitt Main Gateway
 
@@ -23,7 +23,7 @@ The gateway or console itself. The device list shows its **Connection Status**.
 | Shown as | What it means |
 |---|---|
 | **Connection Status** | **Live** while readings arrive, **Stale** once nothing has arrived for longer than **Stale Data Timeout**, and **Offline** after three times that — 15 minutes to start with. |
-| **Seconds Since Last Update** | How long ago the last upload arrived, brought up to date every minute. |
+| **Seconds Since Last Update** | How long ago the last upload arrived, brought up to date every minute. Until the first upload after the plugin starts, it counts from when the plugin started. |
 | **Station Type** | The gateway's own name for its model and firmware. |
 | **Model** | The gateway's model. |
 | **Frequency** | The radio band its sensors use. |
@@ -77,7 +77,7 @@ The device list shows today's rain.
 
 | Shown as | What it means |
 |---|---|
-| **Rain Rate** | How hard it is raining now, per hour. |
+| **Rain Rate** | How hard it is raining now, per hour. **Rain Rate Unit** says which, such as mm/hr. |
 | **Rain Event Total** | The rain since the current spell of rain began. |
 | **Hourly Rain**, **Daily Rain**, **Weekly Rain**, **Monthly Rain**, **Yearly Rain** | The rain over each period, as the station counts it. |
 | **Total Rain (all time)** | The station's running total. |
@@ -122,8 +122,7 @@ One device for each WH52 soil sensor, which also measures the soil's temperature
 | **Soil Moisture %** | How wet the soil is. |
 | **Soil Temperature** | The temperature of the soil. |
 | **Electrical Conductivity (uS/cm)** | How well the soil conducts electricity, which rises with the amount of fertiliser and salts in it. |
-
-A WH52 also sends the same moisture reading an ordinary soil sensor does, so each WH52 channel gets an **Ecowitt Soil Sensor** device with the same number as well, showing its moisture and battery.
+| **Battery %** | The sensor's battery. Like the other soil sensors, it has no **Battery Low** and does not send a Pushover message. |
 
 ## Ecowitt PM2.5 Sensor 1 to 4
 
@@ -148,7 +147,8 @@ The WH46 air quality monitor. The device list shows the carbon dioxide level.
 |---|---|
 | **PM1**, **PM2.5**, **PM4** and **PM10 (ug/m3)** | Dust and smoke in the air, by particle size. |
 | **CO2 (ppm)** | The carbon dioxide level, in parts per million. |
-| **Temperature** and **Humidity %** | As the WH46 sends them. The plugin does not convert these to the units you chose. |
+| **Temperature** | The temperature at the monitor, in the units you chose, with **Temperature Unit** beside it. |
+| **Humidity %** | The humidity at the monitor. |
 
 ## Ecowitt Lightning Sensor
 

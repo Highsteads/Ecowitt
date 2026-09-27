@@ -40,6 +40,8 @@ The gateway is not including that sensor's readings in its upload, or this plugi
 
 That device has sent nothing for longer than **Stale Data Timeout**. Check the sensor's battery and that it is within range of the gateway. If it is the **Ecowitt Main Gateway**, check the gateway has power and is on your Wi-Fi. The device comes back online by itself when its next reading arrives.
 
+If the warning says **since the plugin started**, nothing at all has arrived from that sensor since Indigo last started the plugin. After updating to 2.6.0 you may see this for an old **Ecowitt Soil Sensor** device that a WH52 used to share. That one will not report again, so delete it.
+
 ## The Main Gateway shows Stale or Offline
 
 No upload has arrived for longer than **Stale Data Timeout** (Stale) or three times that (Offline). Check the gateway has power and is on your Wi-Fi, and that the Indigo Mac still has the address set in the WS View Plus app.
@@ -61,11 +63,11 @@ The plugin makes a device for every sensor it hears from. Untick **Auto-Create D
 
 ## I have two soil devices with the same number
 
-A WH52 soil sensor sends the same moisture reading as an ordinary soil sensor, so it gets both an **Ecowitt Soil Sensor** device and an **Ecowitt Soil Sensor (WH52)** device with the same number. The WH52 one carries the soil temperature and conductivity as well.
+Before version 2.6.0 a WH52 soil sensor got both an **Ecowitt Soil Sensor** device and an **Ecowitt Soil Sensor (WH52)** device with the same number. It now gets only the WH52 one, which carries everything. The older **Ecowitt Soil Sensor** device stops updating and shows **Device Online** as false, so you can delete it.
 
 ## The readings are in the wrong units
 
-Change them under **Unit Preferences** in **Plugins → Ecowitt Weather Station → Configure**, click **Save**, then choose **Plugins → Ecowitt Weather Station → Refresh All Devices** to see the change straight away. The WH46 air quality monitor's temperature and humidity are shown as the monitor sends them, whatever the settings.
+Change them under **Unit Preferences** in **Plugins → Ecowitt Weather Station → Configure**, click **Save**, then choose **Plugins → Ecowitt Weather Station → Refresh All Devices** to see the change straight away.
 
 ## Still stuck?
 

@@ -35,7 +35,7 @@ Open these with **Plugins → Ecowitt Weather Station → Configure**. They appl
 | **Auto-Create Devices** | Ticked, the plugin makes a device for each new sensor it hears from. Unticked, it only updates the devices you already have. It is ticked to start with. |
 | **Device Folder** | The Indigo folder new devices go in. **Root** puts them at the top of the device list. |
 | **Device Name Prefix** | The word put in front of each new device's name, **Ecowitt** to start with. It cannot be left blank. It only affects devices made from now on. |
-| **Include Station ID in Name** | Adds the last six characters of your gateway's pass key, in square brackets, to the names of a new **Outdoor Sensor** and **Wind Sensor**. Unticked to start with. |
+| **Include Station ID in Name** | Adds the last six characters of your gateway's pass key, in square brackets, to the name of every new device. It changes names only. It does not keep two gateways' readings apart, which is what **Expected PASSKEY** is for. Unticked to start with. |
 
 ### Data Processing
 

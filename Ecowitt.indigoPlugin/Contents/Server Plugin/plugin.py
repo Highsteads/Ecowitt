@@ -6,9 +6,16 @@
 #              Compatible with Ecowitt, Fine Offset, Ambient Weather, Froggit,
 #              Aercus Instruments, Bresser and other brands using the same protocol.
 #              Tested with: Ecowitt HP2561 (7-in-1 Wi-Fi Solar Weather Station)
-# Author:      CliveS & Claude Fable 5.1; Claude Opus 5.5 (2.5.6, 2.5.7)
-# Date:        23-09-2026
-# Version:     2.5.7
+# Author:      CliveS & Claude Fable 5.1; Claude Opus 5.5 (2.5.6, 2.5.7, 2.6.0)
+# Date:        27-09-2026
+# Version:     2.6.0
+#
+# v2.6.0 (27-09-2026): FAULTS FOUND WHILE WRITING THE GUIDE. A WH52 channel no
+#   longer also makes an ordinary Soil Sensor (its battery moves to the WH52
+#   device). WH46 temperature follows Temperature Units. Include Station ID
+#   labels every new device name (names only, addresses unchanged). A device
+#   silent since the plugin started turns offline after the timeout. WH45,
+#   WH46, WH52 and WN38 re-arm the no-data warning. Rain Rate Unit is filled.
 #
 # v2.5.7 (23-09-2026): A DROPPED UPLOAD IS A WARNING, NOT AN ERROR. The gateway
 #   sometimes abandons one upload mid-request (connection reset, broken pipe,
@@ -265,7 +272,7 @@ def _lvl(level):
 
 
 def log(message, level="INFO"):
-    """Custom log with optional [HH:MM:SS] timestamp prefix."""
+    """Custom log with optional [HH:MM:SS.mmm] timestamp prefix."""
     if _TIMESTAMP_LOGGING:
         indigo.server.log(f"[{datetime.now().strftime('%H:%M:%S.%f')[:-3]}] {message}", level=_lvl(level))
     else:
@@ -670,6 +677,10 @@ class Plugin(indigo.PluginBase):
         self.last_update_time   = {}         # device id -> datetime
         self.stale_warned       = {}         # device id -> bool (one-shot warning)
         self.battery_alerted    = {}         # device id -> bool (one-shot Pushover)
+        # When this plugin process started. A device that has sent nothing since
+        # is measured from here by check_stale_devices, so a sensor that never
+        # reports after a restart still turns offline once the timeout passes.
+        self.started_at         = datetime.now()
 
         # -- Startup banner
         # Startup banner moved to showPluginInfo on demand (revised 25-May-2026 per Jay).
@@ -1353,7 +1364,11 @@ class Plugin(indigo.PluginBase):
                 if field in data:
                     states.append({'key': state_key, 'value': convert_rain(data[field], self.rain_unit, self.decimal_places)})
 
-            states.append({'key': 'rainUnit', 'value': get_unit_suffix('rain', self.rain_unit)})
+            rain_suffix = get_unit_suffix('rain', self.rain_unit)
+            states.append({'key': 'rainUnit', 'value': rain_suffix})
+            if 'rainratein' in data:
+                # Declared in Devices.xml since the start but never written.
+                states.append({'key': 'rainRateUnit', 'value': f"{rain_suffix}/hr"})
 
             if 'wh40batt' in data:
                 batt_level = data['wh40batt']  # keep raw — battery_to_percent decodes by name
@@ -1459,6 +1474,11 @@ class Plugin(indigo.PluginBase):
 
                 if m_key not in data:
                     continue
+                # A WH52 sends the same soilmoisture field as a WH51, plus EC.
+                # Its channel belongs to update_wh52_devices alone; making an
+                # ordinary Soil Sensor for it as well gave every WH52 two devices.
+                if f"soilec{sensor}" in data:
+                    continue
 
                 try:
                     dev = self.get_or_create_device(f"Soil Sensor {sensor}", DEVICE_TYPE_SOIL, f"soil_{sensor}")
@@ -1551,6 +1571,7 @@ class Plugin(indigo.PluginBase):
                         states.append({'key': 'deviceOnline', 'value': True})
                         dev.updateStatesOnServer(states)
                         self.last_update_time[dev.id] = datetime.now()
+                        self.stale_warned[dev.id]     = False
 
         except Exception as e:
             log(f"Error updating PM2.5 devices: {e}", "ERROR")
@@ -1711,17 +1732,23 @@ class Plugin(indigo.PluginBase):
                 ('pm4_co2',  'pm4'),
                 ('pm10_co2', 'pm10'),
                 ('co2in',    'co2'),
-                ('tf_co2',   'temperature'),
                 ('humi_co2', 'humidity'),
             ):
                 if field in data:
                     states.append({'key': state_key, 'value': str(data[field])})
+
+            # tf_co2 is in degF like every other Ecowitt temperature field, so it
+            # follows the Temperature Units setting like the other devices do.
+            if 'tf_co2' in data:
+                states.append({'key': 'temperature',     'value': convert_temperature(data['tf_co2'], self.temperature_unit, self.decimal_places)})
+                states.append({'key': 'temperatureUnit', 'value': get_unit_suffix('temperature', self.temperature_unit)})
 
             if states:
                 states.append({'key': 'lastUpdate',   'value': datetime.now().strftime('%Y-%m-%d %H:%M:%S')})
                 states.append({'key': 'deviceOnline', 'value': True})
                 dev.updateStatesOnServer(states)
                 self.last_update_time[dev.id] = datetime.now()
+                self.stale_warned[dev.id]     = False
 
         except Exception as e:
             log(f"Error updating WH46 device: {e}", "ERROR")
@@ -1739,8 +1766,9 @@ class Plugin(indigo.PluginBase):
                     continue  # WH52 sends EC; WH51 does not
 
                 try:
-                    m_key = f"soilmoisture{sensor}"
-                    t_key = f"soiltemp{sensor}f"
+                    m_key    = f"soilmoisture{sensor}"
+                    t_key    = f"soiltemp{sensor}f"
+                    batt_key = f"soilbatt{sensor}"
                     dev   = self.get_or_create_device(f"Soil Sensor {sensor} (WH52)", DEVICE_TYPE_WH52, f"wh52_{sensor}")
                     if not dev:
                         continue
@@ -1757,11 +1785,18 @@ class Plugin(indigo.PluginBase):
 
                     states.append({'key': 'ec',          'value': str(data[ec_key])})
                     states.append({'key': 'ecUnit',      'value': 'uS/cm'})
+
+                    # The battery used to reach only the duplicate Soil Sensor
+                    # device update_soil_devices made for this channel.
+                    if batt_key in data:
+                        states.append({'key': 'battery', 'value': battery_to_percent(data[batt_key], batt_key)})
+
                     states.append({'key': 'lastUpdate',  'value': datetime.now().strftime('%Y-%m-%d %H:%M:%S')})
                     states.append({'key': 'deviceOnline','value': True})
 
                     dev.updateStatesOnServer(states)
                     self.last_update_time[dev.id] = datetime.now()
+                    self.stale_warned[dev.id]     = False
                 except Exception as e:
                     log(f"Error updating WH52 sensor {sensor}: {e}", "ERROR")
                     continue
@@ -1802,6 +1837,7 @@ class Plugin(indigo.PluginBase):
 
             dev.updateStatesOnServer(states)
             self.last_update_time[dev.id] = datetime.now()
+            self.stale_warned[dev.id]     = False
 
         except Exception as e:
             log(f"Error updating WN38 device: {e}", "ERROR")
@@ -1819,24 +1855,35 @@ class Plugin(indigo.PluginBase):
         For the Main Gateway device, also refreshes connectionStatus
         (Live / Stale) and lastUpdateAgeSec on every tick — gives a constantly-
         current view of feed freshness without waiting for the stale threshold.
+
+        Every enabled device of this plugin is checked, not only the ones heard
+        from since the plugin started. deviceStartComm sets Device Online true
+        at every restart, so a sensor that never reported again stayed "online"
+        for good. A device with no reading yet is aged from the plugin's start.
         """
         try:
-            now = datetime.now()
-            for dev_key, dev_id in list(self.device_list.items()):
-                if dev_id not in indigo.devices:
+            now     = datetime.now()
+            started = getattr(self, "started_at", None) or now
+            for dev in list(indigo.devices.iter("self")):
+                if not getattr(dev, "enabled", True):
                     continue
+                dev_id = dev.id
 
-                last_seen = self.last_update_time.get(dev_id)
-                if last_seen is None:
-                    continue
+                last_seen  = self.last_update_time.get(dev_id)
+                never_seen = last_seen is None
+                if never_seen:
+                    last_seen = started
 
-                dev   = indigo.devices[dev_id]
                 age_s = int((now - last_seen).total_seconds())
                 stale = age_s > self.stale_timeout
 
                 if stale:
                     if not self.stale_warned.get(dev_id, False):
-                        log(f"[!] No data from {dev.name} for {age_s // 60} min — marking offline", "WARNING")
+                        if never_seen:
+                            log(f"[!] No data from {dev.name} since the plugin started "
+                                f"{age_s // 60} min ago — marking offline", "WARNING")
+                        else:
+                            log(f"[!] No data from {dev.name} for {age_s // 60} min — marking offline", "WARNING")
                         self.stale_warned[dev_id] = True
                     try:
                         dev.updateStateOnServer("deviceOnline", False)
@@ -1923,10 +1970,15 @@ class Plugin(indigo.PluginBase):
     # --------------------------------------------------------------------------
     # DEVICE MANAGEMENT
     # --------------------------------------------------------------------------
-    def get_or_create_device(self, name, device_type, device_id, station_id=""):
+    def get_or_create_device(self, name, device_type, device_id, station_id=None):
         """
         Return an existing Indigo device or create a new one.
         Maintains an in-memory cache (self.device_list) keyed by device_id string.
+
+        `station_id` defaults to the PASSKEY of the upload being processed, so
+        "Include Station ID in Name" labels EVERY new device, not only the two
+        (Outdoor, Wind) that used to pass it. It changes names only: the
+        address, which is what finds a device, stays the same as ever.
         """
         try:
             # Check cache first
@@ -1935,7 +1987,12 @@ class Plugin(indigo.PluginBase):
                 if cached_id in indigo.devices:
                     return indigo.devices[cached_id]
 
-            full_name = self.build_device_name(name, station_id)
+            if station_id is None:
+                station_id = str((getattr(self, "last_data", None) or {}).get('PASSKEY', ''))
+            full_name  = self.build_device_name(name, station_id)
+            # A device made before the station ID was added to its name (or
+            # before the setting was ticked) still matches on its plain name.
+            name_match = {full_name, self.build_device_name(name, "")}
 
             # Search by ADDRESS first. The address is the stable identity — it is
             # what the device was created with and it never changes — whereas the
@@ -1956,7 +2013,7 @@ class Plugin(indigo.PluginBase):
             # address while we are here, so each such device is matched by
             # address from then on and survives its first rename.
             for dev in indigo.devices.iter(f"self.{device_type}"):
-                if dev.name == full_name:
+                if dev.name in name_match:
                     self.device_list[device_id] = dev.id
                     if device_id and not dev.address:
                         # The native `address` attribute is READ-ONLY once a

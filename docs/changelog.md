@@ -7,6 +7,18 @@ nav_order: 9
 
 The newest version is at the top.
 
+## 2.6.0 — 27 September 2026
+
+A handful of fixes found while writing the guide.
+
+- A WH52 soil sensor gets one device, not two. It also sends the moisture reading an ordinary soil sensor does, so the plugin made an **Ecowitt Soil Sensor** for it as well as the WH52 one. It now makes only the WH52 device, which shows the battery too. If you already have the extra device, it stops updating and you can delete it whenever you like.
+- The WH46 air quality monitor's temperature follows your **Temperature Units**, with a **Temperature Unit** beside it, like every other device.
+- **Include Station ID in Name** adds the pass key's last six characters to the name of every new device, not just the Outdoor and Wind sensors. It only changes names, and the help text now says so, because it never did keep two gateways' readings apart. **Expected PASSKEY** is the setting for that.
+- A sensor that sends nothing at all after the plugin restarts now shows **Device Online** as false once **Stale Data Timeout** has passed, with one warning in the log, instead of staying online for good. The Main Gateway's **Connection Status** does the same.
+- The WH45, WH46, WH52 and WN38 warn again the second time they go quiet. Before, the "no data" warning only ever appeared once for them until the plugin restarted.
+- The Rain Sensor's **Rain Rate Unit** shows the unit, such as mm/hr. It was always empty.
+- The settings dialog says the log times are to the thousandth of a second, which they are.
+
 ## 2.5.7 — 23 September 2026
 
 A dropped upload is a warning, not an error. Now and then the gateway gives up on one upload part-way through and the next one arrives a few seconds later with nothing lost. The plugin logged each of these as an error, which set off error alerts for something that needs no attention. They now log as a warning that says what happened. Any other fault still logs as an error.
