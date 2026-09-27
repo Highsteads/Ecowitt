@@ -1,0 +1,110 @@
+---
+title: Version history
+nav_order: 9
+---
+
+# Version history
+
+The newest version is at the top.
+
+## 2.5.7 — 23 September 2026
+
+A dropped upload is a warning, not an error. Now and then the gateway gives up on one upload part-way through and the next one arrives a few seconds later with nothing lost. The plugin logged each of these as an error, which set off error alerts for something that needs no attention. They now log as a warning that says what happened. Any other fault still logs as an error.
+
+## 2.5.6 — 23 September 2026
+
+SQL Logger no longer saves a history row for every upload. Every device's **Last Update** changes with each upload, and SQL Logger was saving a row for that alone, about 10,000 a day for each sensor even when nothing had changed. The plugin now tells SQL Logger to skip **Last Update** on every device, and the gateway's **Runtime** and **Seconds Since Last Update** too. Real readings are logged exactly as before, anything you had already told SQL Logger to skip is kept, and existing history is untouched.
+
+## 2.5.5 — 13 September 2026
+
+The Main Gateway's **Last Update** is in local time. It showed the time straight from the gateway's report, which is in Universal Time and arrived with a `+` where the space should be, so through British Summer Time it read an hour behind every other device, which looked like a gateway that had stopped. The gateway's clock was right all along.
+
+## 2.5.4 — 13 September 2026
+
+Renaming a device no longer leaves you with a duplicate. The plugin found its devices by name, so once you renamed one it could not find it, the next reading made a second device, and the renamed one stopped on its last reading. It now finds each device by a fixed label that never changes. Devices made before this version get the label the first time the plugin sees them.
+
+## 2.5.3 — 11 September 2026
+
+The plugin's note of where it lives on GitHub uses the same spelling as other Indigo plugins. Nothing else changed.
+
+## 2.5.2 — 11 September 2026
+
+The **About** item in the plugin's menu opens this project's page. It pointed at a page that does not exist before.
+
+## 2.5.1 — 7 September 2026
+
+The settings dialog fits its window. Some of the help text beside the settings was too long to wrap, which stretched the dialog so the text was cut off mid-sentence. It now wraps. No setting or behaviour changed.
+
+## 2.5.0 — 17 August 2026
+
+The outdoor **Dew Point** is a real reading. It had always come from a figure the station never sends, so it sat at 0, which looks like a reading rather than a gap. The plugin now works it out from the temperature and humidity, to about a third of a degree, and leaves it alone when those cannot give an answer. A station that sends its own dew point still wins.
+
+## 2.4.2 — 21 July 2026
+
+Log lines no longer come out with the time printed twice, and a log line with a mistake in it keeps its details rather than losing them.
+
+## 2.4.1 — 21 July 2026
+
+Warnings and errors appear in the Event Log as warnings and errors. Before, they all appeared as ordinary lines.
+
+## 2.4.0 — 18 July 2026
+
+- A battery that goes low, is replaced, and goes low again sends a second Pushover message. Before, only the first was sent until the plugin was restarted.
+- One faulty sensor channel no longer stops the other channels of the same kind updating.
+- The Main Gateway's **Connection Status** reads **Offline** when the station has stopped sending, as well as **Live** and **Stale**.
+- If the plugin cannot listen for readings, because the port is already in use, it reports that it is stopped instead of claiming it is running.
+- **Show Plugin Info** shows the exact address to give your weather station.
+
+## 2.3.0 — 18 July 2026
+
+- A number setting left blank no longer stops the plugin loading. It uses the usual value instead.
+- Batteries read correctly on every kind of sensor. A flat battery on a PM2.5, leak or lightning sensor used to show as 100% and never raised a low battery message.
+- An upload that arrives in pieces is read in full, so no readings are lost.
+- One faulty sensor no longer stops the others in the same upload updating.
+- Soil sensors can use up to 16 channels.
+- **Battery Low Threshold** is a percentage from 0 to 100, 20 to start with, and works the same for every sensor.
+
+## 2.2.6 — 15 June 2026
+
+The Outdoor Sensor shows **Feels Like** and **Heat Index**, worked out from the temperature, humidity and wind.
+
+## 2.2.5 — 10 June 2026
+
+A tidy-up of the code. Nothing you would notice changed.
+
+## 2.2.4 — 5 June 2026
+
+- Low battery Pushover messages are sent. Before, every one failed.
+- A message that fails to send is tried again rather than given up on.
+- A water level sensor's battery reading no longer stops its update.
+
+## 2.2.3 — 25 May 2026
+
+Devices no longer restart each time the plugin stores a note against them.
+
+## 2.2.2 — 23 May 2026
+
+Every line the plugin writes to the log carries the time to the thousandth of a second, and the menu item that turns it off, which was **Toggle Timestamp Logging**, is now **Toggle Timestamps in Log (on/off)**.
+
+## 2.2.1 — 22 May 2026
+
+The pass key for **Expected PASSKEY** can be kept in `IndigoSecrets.py`, and the file wins over the setting.
+
+## 2.2.0 — 22 May 2026
+
+- The Main Gateway shows **Connection Status** and **Seconds Since Last Update**, and the device list shows its Connection Status.
+- New **Expected PASSKEY** setting, to accept readings from one gateway only.
+- From this version the plugin needs Indigo 2023.2 or later.
+
+## 2.1.1 — 13 May 2026
+
+New **Show Plugin Info** menu item, and **Show Plugin Status** gives the right version number.
+
+## 2.1.0 — 10 May 2026
+
+- **Battery %** shows a real percentage. Before, it showed 0% or 1%, and healthy soil, leak and PM2.5 sensors sent constant low battery messages.
+- Every reading the gateway sends that has no device of its own appears on the Main Gateway device.
+
+## 2.0.0 — 10 May 2026
+
+The first version published on GitHub.
