@@ -10,6 +10,9 @@
 #
 # Run:  python3 -m pytest test_plugin.py -q   (Indigo's Python 3.13)
 
+import os as _os
+import sys as _sys
+_sys.path.insert(0, _os.path.normpath(_os.path.join(_os.path.dirname(_os.path.abspath(__file__)), "..", "Ecowitt.indigoPlugin", "Contents", "Server Plugin")))
 import sys
 import types
 from unittest.mock import MagicMock

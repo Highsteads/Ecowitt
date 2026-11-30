@@ -7,8 +7,8 @@
 #              Aercus Instruments, Bresser and other brands using the same protocol.
 #              Tested with: Ecowitt HP2561 (7-in-1 Wi-Fi Solar Weather Station)
 # Author:      CliveS & Claude Fable 5.1; Claude Opus 5.5 (2.5.6, 2.5.7, 2.6.0)
-# Date:        27-09-2026
-# Version:     2.6.0
+# Date:        30-11-2026
+# Version:     2.6.1
 #
 # v2.6.0 (27-09-2026): FAULTS FOUND WHILE WRITING THE GUIDE. A WH52 channel no
 #   longer also makes an ordinary Soil Sensor (its battery moves to the WH52

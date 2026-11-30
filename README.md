@@ -2,7 +2,7 @@
 
 **Bring your Ecowitt weather station's readings into Indigo, straight over your home network.**
 
-**Version:** 2.6.0 | **Author:** CliveS & Claude | **Needs:** Indigo 2023.2 or later
+**Version:** 2.6.1 | **Author:** CliveS & Claude | **Needs:** Indigo 2023.2 or later
 
 **[Read the full guide](https://highsteads.github.io/Ecowitt/)** — setting up, what everything means, and what to do when something goes wrong.
 
@@ -55,6 +55,8 @@ I use it with an Ecowitt HP2561 station. Stations sold under other names but bui
 The [full guide](https://highsteads.github.io/Ecowitt/) goes through each step, explains every setting, and covers what to do if something does not work.
 
 ## What's new
+
+**v2.6.1** — Housekeeping only: nothing changes in how the plugin works. The test files moved out of the plugin bundle into the repository's tests folder, so the bundle holds only what Indigo runs.
 
 **v2.6.0** — Fixes found while writing the guide. A WH52 soil sensor gets one device, not two. The WH46's temperature follows your units. **Include Station ID in Name** labels every new device. A sensor that stays silent after a restart shows offline. **Rain Rate Unit** is filled in.
 

@@ -7,6 +7,10 @@ nav_order: 9
 
 The newest version is at the top.
 
+## 2.6.1 — 30 November 2026
+
+Housekeeping only: nothing changes in how the plugin works. The test files moved out of the plugin bundle into the repository's tests folder, so the bundle holds only what Indigo runs.
+
 ## 2.6.0 — 27 September 2026
 
 A handful of fixes found while writing the guide.
