@@ -373,6 +373,11 @@
                 <TriggerLabel>Solar Radiation (W/m2)</TriggerLabel>
                 <ControlPageLabel>Solar</ControlPageLabel>
             </State>
+            <State id="illuminance">
+                <ValueType>Number</ValueType>
+                <TriggerLabel>Light Level (lux)</TriggerLabel>
+                <ControlPageLabel>Light Level</ControlPageLabel>
+            </State>
             <State id="solarUnit">
                 <ValueType>String</ValueType>
                 <TriggerLabel>Solar Unit</TriggerLabel>

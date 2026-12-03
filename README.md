@@ -2,7 +2,7 @@
 
 **Bring your Ecowitt weather station's readings into Indigo, straight over your home network.**
 
-**Version:** 2.6.1 | **Author:** CliveS & Claude | **Needs:** Indigo 2023.2 or later
+**Version:** 2.7.0 | **Author:** CliveS & Claude | **Needs:** Indigo 2023.2 or later
 
 **[Read the full guide](https://highsteads.github.io/Ecowitt/)** — setting up, what everything means, and what to do when something goes wrong.
 
@@ -55,6 +55,8 @@ I use it with an Ecowitt HP2561 station. Stations sold under other names but bui
 The [full guide](https://highsteads.github.io/Ecowitt/) goes through each step, explains every setting, and covers what to do if something does not work.
 
 ## What's new
+
+**v2.7.0** — The Solar/UV Sensor gives a **Light Level (lux)** as well as solar radiation, so anything that asks for a light level in lux can use your weather station.
 
 **v2.6.1** — Housekeeping only: nothing changes in how the plugin works. The test files moved out of the plugin bundle into the repository's tests folder, so the bundle holds only what Indigo runs.
 

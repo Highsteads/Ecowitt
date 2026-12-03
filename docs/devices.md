@@ -90,6 +90,7 @@ The device list shows the UV index.
 | Shown as | What it means |
 |---|---|
 | **Solar Radiation (W/m2)** | The strength of the sunshine, in watts per square metre. |
+| **Light Level (lux)** | How bright it is outside, in lux. The gateway measures lux and turns it into watts per square metre by dividing by 126.7, so the plugin multiplies back. Use this one when a plugin or trigger asks for a light level. |
 | **UV Index (0-15)** | The ultraviolet index, the same scale weather forecasts use. |
 
 ## Ecowitt Multi-Channel 1 to 8

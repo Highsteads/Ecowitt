@@ -6,9 +6,13 @@
 #              Compatible with Ecowitt, Fine Offset, Ambient Weather, Froggit,
 #              Aercus Instruments, Bresser and other brands using the same protocol.
 #              Tested with: Ecowitt HP2561 (7-in-1 Wi-Fi Solar Weather Station)
-# Author:      CliveS & Claude Fable 5.1; Claude Opus 5.5 (2.5.6, 2.5.7, 2.6.0)
-# Date:        30-11-2026
-# Version:     2.6.1
+# Author:      CliveS & Claude Fable 5.1; Claude Opus 5.5 (2.5.6, 2.5.7, 2.6.0, 2.7.0)
+# Date:        03-12-2026 23:20
+# Version:     2.7.0
+#
+# v2.7.0 (03-12-2026): the Solar/UV Sensor also gives its light level in lux
+#   (state illuminance), so a plugin or trigger wanting lux can read it.
+#   Full history: docs/changelog.md.
 #
 # v2.6.0 (27-09-2026): FAULTS FOUND WHILE WRITING THE GUIDE. A WH52 channel no
 #   longer also makes an ordinary Soil Sensor (its battery moves to the WH52
@@ -277,6 +281,25 @@ def log(message, level="INFO"):
         indigo.server.log(f"[{datetime.now().strftime('%H:%M:%S.%f')[:-3]}] {message}", level=_lvl(level))
     else:
         indigo.server.log(message, level=_lvl(level))
+
+
+# The gateway works out solar radiation by dividing its light sensor's lux
+# reading by 126.7, Ecowitt's own sunlight factor, so multiplying by it gives
+# the lux the sensor measured. It is an approximation for sunlight, which is
+# all this sensor sees.
+LUX_PER_WM2 = 126.7
+
+
+def lux_from_solar(solar_wm2):
+    """Lux, as a whole number, from the gateway's solar radiation in W/m2.
+    None for a missing or unreadable value, never a guess."""
+    try:
+        wm2 = float(solar_wm2)
+    except (TypeError, ValueError):
+        return None
+    if wm2 < 0:
+        return None
+    return int(round(wm2 * LUX_PER_WM2))
 
 
 def round_value(value, decimal_places=1):
@@ -1403,6 +1426,9 @@ class Plugin(indigo.PluginBase):
             if 'solarradiation' in data:
                 states.append({'key': 'solarRadiation', 'value': round_value(data['solarradiation'], self.decimal_places)})
                 states.append({'key': 'solarUnit',      'value': 'W/m2'})
+                lux = lux_from_solar(data['solarradiation'])
+                if lux is not None:
+                    states.append({'key': 'illuminance', 'value': lux, 'uiValue': f"{lux} lux"})
 
             if 'uv' in data:
                 states.append({'key': 'uvIndex', 'value': str(data['uv'])})

@@ -7,6 +7,10 @@ nav_order: 9
 
 The newest version is at the top.
 
+## 2.7.0 — 3 December 2026
+
+The **Ecowitt Solar/UV Sensor** has a new reading, **Light Level (lux)**. The gateway measures light in lux and reports it as solar radiation by dividing by 126.7, so the plugin multiplies back to give the lux the sensor saw. Anything that wants a light level in lux, such as another plugin's light sensor setting or a trigger, can now use your weather station. Existing devices pick it up at the next upload, with no need to recreate them.
+
 ## 2.6.1 — 30 November 2026
 
 Housekeeping only: nothing changes in how the plugin works. The test files moved out of the plugin bundle into the repository's tests folder, so the bundle holds only what Indigo runs.
