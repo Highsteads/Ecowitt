@@ -21,24 +21,24 @@ This plugin lets [Indigo](https://www.indigodomo.com) show the readings from an 
 
 ## Which sensors it works with
 
-| In Indigo | Your sensor |
-|---|---|
-| **Ecowitt Main Gateway** | The gateway or display console itself |
-| **Ecowitt Outdoor Sensor** | The outdoor temperature and humidity sensor |
-| **Ecowitt Indoor Sensor** | The temperature, humidity and pressure sensor in the gateway |
-| **Ecowitt Wind Sensor** | The wind speed and direction sensor |
-| **Ecowitt Rain Sensor** | The rain gauge |
-| **Ecowitt Solar/UV Sensor** | The sunlight and UV sensor |
-| **Ecowitt Multi-Channel** | Extra temperature and humidity sensors such as the WH31, up to eight |
-| **Ecowitt Soil Sensor** | Soil moisture sensors such as the WH51, up to sixteen, and the WH52 (WH52 built from the documents, not yet proven) |
-| **Ecowitt PM2.5 Sensor** | Particle sensors such as the WH41 and WH43, up to four, and the WH45 (built from the documents, not yet proven) |
-| **Ecowitt WH46 Air Quality** | The WH46 air quality monitor (built from the documents, not yet proven) |
-| **Ecowitt Lightning Sensor** | The WH57 lightning detector |
-| **Ecowitt Leak Sensor** | Water leak sensors such as the WH55, up to four (built from the documents, not yet proven) |
-| **Ecowitt Water Level Sensor** | The LDS01 and LDS04 tank level sensors, up to four (built from the documents, not yet proven) |
-| **Ecowitt WN38 WBGT Sensor** | The WN38 heat stress sensor |
+| In Indigo | Your sensor | Tested |
+|---|---|---|
+| **Ecowitt Main Gateway** | The gateway or display console itself | Proven here (HP2561 console) |
+| **Ecowitt Outdoor Sensor** | The outdoor temperature and humidity sensor | Proven here (the HP2561's WH65 array); a separate WH32 or WH26 is built from the documents, not yet proven |
+| **Ecowitt Indoor Sensor** | The temperature, humidity and pressure sensor in the gateway | Proven here |
+| **Ecowitt Wind Sensor** | The wind speed and direction sensor | Proven here (WH65 array); the WS80, WS90, WS85 and WH68 are built from the documents, not yet proven |
+| **Ecowitt Rain Sensor** | The rain gauge | Proven here (WH65 array); a separate WH40 is built from the documents, not yet proven |
+| **Ecowitt Solar/UV Sensor** | The sunlight and UV sensor | Proven here |
+| **Ecowitt Multi-Channel** | Extra temperature and humidity sensors such as the WH31, up to eight | Built from the documents, not yet proven |
+| **Ecowitt Soil Sensor** | Soil moisture sensors such as the WH51, up to sixteen, and the WH52 | Built from the documents, not yet proven |
+| **Ecowitt PM2.5 Sensor** | Particle sensors such as the WH41 and WH43, up to four, and the WH45 | Built from the documents, not yet proven (every PM2.5 sensor) |
+| **Ecowitt WH46 Air Quality** | The WH46 air quality monitor | Built from the documents, not yet proven |
+| **Ecowitt Lightning Sensor** | The WH57 lightning detector | Built from the documents, not yet proven |
+| **Ecowitt Leak Sensor** | Water leak sensors such as the WH55, up to four | Built from the documents, not yet proven |
+| **Ecowitt Water Level Sensor** | The LDS01 and LDS04 tank level sensors, up to four | Built from the documents, not yet proven |
+| **Ecowitt WN38 WBGT Sensor** | The WN38 heat stress sensor | Built from the documents, not yet proven |
 
-I use it with an Ecowitt HP2561 station. The sensors marked "built from the documents, not yet proven" are read from Ecowitt's documents and uploads other people have recorded, as I have none of them here, so please tell me on the [GitHub page](https://github.com/Highsteads/Ecowitt/issues) how you get on. Stations sold under other names but built on the same hardware, such as Fine Offset, Froggit, Aercus Instruments, Bresser and Ambient Weather, send their readings the same way if they can upload in the Ecowitt format.
+I use it with an Ecowitt HP2561 station, so "Proven here" means seen working on that station. The sensors marked "built from the documents, not yet proven" are read from Ecowitt's documents and uploads other people have recorded, as I have none of them here: the first time the plugin makes a device for one, it logs a line asking for a report, so please tell me on the [GitHub page](https://github.com/Highsteads/Ecowitt/issues) how you get on. Stations sold under other names but built on the same hardware, such as Fine Offset, Froggit, Aercus Instruments, Bresser and Ambient Weather, send their readings the same way if they can upload in the Ecowitt format.
 
 ## Installing
 
@@ -56,7 +56,7 @@ The [full guide](https://highsteads.github.io/Ecowitt/) goes through each step, 
 
 ## What's new
 
-**v2.7.1** — The plugin reads the names Ecowitt gateways really send for PM2.5, leak, WH52 soil and LDS01 water level sensors, so their devices now appear. It also handles up to four water level sensors, and shows the WH46's own carbon dioxide reading, the WH45's 24-hour average and battery, and the WS90 and WS85 batteries. The old names are still read. Built from the documents, not yet proven.
+**v2.7.1** — The plugin reads the names Ecowitt gateways really send for PM2.5, leak, WH52 soil and LDS01 water level sensors, so their devices now appear. It also handles up to four water level sensors, and shows the WH46's own carbon dioxide reading, the WH45's 24-hour average and battery, and the WS90 and WS85 batteries. The Wind and Rain devices now show the outdoor array's battery, which they share with the Outdoor Sensor, instead of 0. The old names are still read. Each sensor is now marked proven here or built from the documents, and every new sensor in the list above is built from the documents, not yet proven.
 
 **v2.7.0** — The Solar/UV Sensor gives a **Light Level (lux)** as well as solar radiation, so anything that asks for a light level in lux can use your weather station.
 

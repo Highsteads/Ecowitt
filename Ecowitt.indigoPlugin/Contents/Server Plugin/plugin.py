@@ -7,13 +7,17 @@
 #              Aercus Instruments, Bresser and other brands using the same protocol.
 #              Tested with: Ecowitt HP2561 (7-in-1 Wi-Fi Solar Weather Station)
 # Author:      CliveS & Claude Fable 5.1; Claude Opus 5.5 (2.5.6, 2.5.7, 2.6.0, 2.7.0, 2.7.1)
-# Date:        07-12-2026 23:07
+# Date:        07-12-2026 23:21
 # Version:     2.7.1
 #
 # v2.7.1 (07-12-2026): read the upload field names gateways really send for
 #   PM2.5 (pm25_ch), leak (leak_ch), WH52 (soil_ec), LDS01 (air_ch/depth_ch/
 #   thi_ch, four channels), WH45/WH46 CO2 (co2) and the WS90/WS85 battery
 #   (wh90batt/wh85batt). The old names are still read. See UPLOAD FIELD NAMES.
+#   The Wind battery follows the array its readings come from; the Wind and Rain
+#   devices carry the WH65 array's shared wh65batt (alerting once, via Outdoor);
+#   an LDS battery under 2.0 V is a flag or unknown, never a flat pack; every
+#   type the house lacks logs the not-yet-tested notice when first made.
 #
 # v2.7.0 (03-12-2026): the Solar/UV Sensor also gives its light level in lux
 #   (state illuminance), so a plugin or trigger wanting lux can read it.
@@ -589,6 +593,21 @@ WH52_FIELD_SETS = (
 WIND_BATTERY_FIELDS = ("wh80batt", "wh90batt", "ws90batt", "wh85batt", "ws85batt", "wh68batt")
 WH46_CO2_FIELDS     = ("co2", "co2in")
 
+# A gateway with more than one wind array paired sends every array's battery,
+# so the first name in WIND_BATTERY_FIELDS is not always the array the Wind
+# device shows. A WS90 also sends ws90cap_volt and ws90_ver, and a WS85 sends
+# ws85cap_volt and ws85_ver (ecowitt2mqtt's GW2000A and GW3000A captures, and
+# aioecowitt), so when those are present the array's own battery is read first.
+WIND_ARRAY_MARKERS = (
+    (("ws90cap_volt", "ws90_ver"), ("wh90batt", "ws90batt")),
+    (("ws85cap_volt", "ws85_ver"), ("wh85batt", "ws85batt")),
+)
+
+# The WH65 (and WH24) outdoor array is one unit: thermo-hygrometer, wind and
+# rain gauge on one battery, reported once as wh65batt. Before 2.7.1 only the
+# Outdoor device read it, so the Wind and Rain devices showed battery 0.
+ARRAY_BATTERY_FIELD = "wh65batt"
+
 LDS_CHANNELS          = 4
 LDS_LEGACY_DIST_FIELDS = ("ldsdistance", "distance", "lds_distance")
 
@@ -597,7 +616,53 @@ LDS_LEGACY_DIST_FIELDS = ("ldsdistance", "distance", "lds_distance")
 # on real hardware. A new device of one of these types logs one line asking
 # for a report.
 UNPROVEN_DEVICE_TYPES = ("ecowittPM25", "ecowittLeak", "ecowittLDS",
-                         "ecowittWH46", "ecowittWH52")
+                         "ecowittWH46", "ecowittWH52", "ecowittSoil",
+                         "ecowittMultiChannel", "ecowittLightning", "ecowittWN38")
+
+# The Wind device is proven here on the HP2561's WH65 array; the WS80, WS90,
+# WS85 and WH68 arrays that report their own battery are not.
+UNPROVEN_WIND_BATTERY_FIELDS = WIND_BATTERY_FIELDS
+
+
+def wind_battery_field(data):
+    """The battery field that belongs to the wind array this upload reports.
+
+    Returns (key, raw) or (None, None). A WS90 or WS85 named by its own extra
+    fields wins; otherwise the WIND_BATTERY_FIELDS order; otherwise the WH65
+    array's shared wh65batt.
+    """
+    for markers, names in WIND_ARRAY_MARKERS:
+        if any(m in data for m in markers):
+            key, raw = first_field(data, names)
+            if key is not None:
+                return key, raw
+    key, raw = first_field(data, WIND_BATTERY_FIELDS)
+    if key is not None:
+        return key, raw
+    return first_field(data, (ARRAY_BATTERY_FIELD,))
+
+
+def lds_battery_percent(raw, field_name):
+    """LDS01 battery as a percentage, or None when the value cannot be trusted.
+
+    The LDS01 reports its eight-AA pack in volts, about 3.2 V fresh (see
+    _BATT_VOLTAGE_HI_FIELDS), and 2.3 V reads 0%. No source shows it sending
+    anything else, but a value under 2.0 V cannot be that pack: read 0 and 1 as
+    the good/low flag other Ecowitt sensors use, and anything else, or a value
+    that is not a number, as unknown, so a flat battery is never claimed (and
+    no alert sent) on a figure that is not a voltage at all.
+    """
+    try:
+        v = float(raw)
+    except (TypeError, ValueError):
+        return None
+    if v < 2.0:
+        if v == 0:
+            return 100
+        if v == 1:
+            return 0
+        return None
+    return battery_to_percent(v, field_name)
 
 
 def channel_field(data, names, n):
@@ -1442,7 +1507,10 @@ class Plugin(indigo.PluginBase):
     def update_wind_device(self, data):
         try:
             station_id = str(data.get('PASSKEY', ''))
-            dev        = self.get_or_create_device("Wind Sensor", DEVICE_TYPE_WIND, "wind", station_id)
+            batt_key, batt_raw = wind_battery_field(data)
+            dev        = self.get_or_create_device(
+                "Wind Sensor", DEVICE_TYPE_WIND, "wind", station_id,
+                unproven=batt_key in UNPROVEN_WIND_BATTERY_FIELDS)
             if not dev:
                 return
 
@@ -1465,18 +1533,18 @@ class Plugin(indigo.PluginBase):
             if 'windchillf' in data:
                 states.append({'key': 'windChill', 'value': convert_temperature(data['windchillf'], self.temperature_unit, self.decimal_places)})
 
-            # Battery — covers WS80, WS90, WS85, WS68 variants. The WS90 and
-            # WS85 send wh90batt / wh85batt; ws90batt / ws85batt are the names
-            # read before 2.7.1, kept in case some firmware uses them.
-            for batt_key in WIND_BATTERY_FIELDS:
-                if batt_key in data:
-                    batt_level = data[batt_key]  # binary 0/1, 0-5 level, or voltage — decoded by name
-                    batt_pct   = battery_to_percent(batt_level, batt_key)
-                    is_low     = batt_pct <= self.battery_threshold
-                    states.append({'key': 'battery', 'value': batt_pct})
-                    states.append({'key': 'batteryLow',   'value': is_low})
+            # Battery — the WS80, WS90, WS85 and WH68 arrays report their own
+            # (wh90batt / wh85batt; ws90batt / ws85batt are the names read
+            # before 2.7.1, kept in case some firmware uses them), and a WH65
+            # array shares one battery with the Outdoor and Rain devices.
+            if batt_key is not None:
+                batt_pct = battery_to_percent(batt_raw, batt_key)
+                is_low   = batt_pct <= self.battery_threshold
+                states.append({'key': 'battery', 'value': batt_pct})
+                states.append({'key': 'batteryLow',   'value': is_low})
+                # The shared wh65batt alerts once, through the Outdoor device.
+                if batt_key != ARRAY_BATTERY_FIELD:
                     self.check_battery_alert(dev, "wind sensor", is_low)
-                    break
 
             states.append({'key': 'lastUpdate',   'value': datetime.now().strftime('%Y-%m-%d %H:%M:%S')})
             states.append({'key': 'deviceOnline', 'value': True})
@@ -1519,13 +1587,17 @@ class Plugin(indigo.PluginBase):
                 # Declared in Devices.xml since the start but never written.
                 states.append({'key': 'rainRateUnit', 'value': f"{rain_suffix}/hr"})
 
-            if 'wh40batt' in data:
-                batt_level = data['wh40batt']  # keep raw — battery_to_percent decodes by name
-                batt_pct   = battery_to_percent(batt_level, 'wh40batt')
+            # A WH40 gauge has its own battery; the WH65 array's gauge shares
+            # wh65batt with the Outdoor and Wind devices.
+            batt_key, batt_raw = first_field(data, ('wh40batt', ARRAY_BATTERY_FIELD))
+            if batt_key is not None:
+                batt_pct   = battery_to_percent(batt_raw, batt_key)
                 is_low     = batt_pct <= self.battery_threshold
                 states.append({'key': 'battery', 'value': batt_pct})
                 states.append({'key': 'batteryLow',   'value': is_low})
-                self.check_battery_alert(dev, "rain sensor", is_low)
+                # The shared wh65batt alerts once, through the Outdoor device.
+                if batt_key != ARRAY_BATTERY_FIELD:
+                    self.check_battery_alert(dev, "rain sensor", is_low)
 
             states.append({'key': 'lastUpdate',   'value': datetime.now().strftime('%Y-%m-%d %H:%M:%S')})
             states.append({'key': 'deviceOnline', 'value': True})
@@ -1880,10 +1952,10 @@ class Plugin(indigo.PluginBase):
             {'key': 'deviceOnline',  'value': True}
         ]
 
-        if batt_key is not None:
-            # A voltage (about 3.2 V fresh); battery_to_percent does its own
-            # guarded float() and picks the eight-AA span from the name.
-            batt_pct = battery_to_percent(batt_raw, batt_key)
+        # A voltage (about 3.2 V fresh) on the eight-AA span; a value that
+        # cannot be that voltage is left unwritten rather than shown as flat.
+        batt_pct = lds_battery_percent(batt_raw, batt_key) if batt_key is not None else None
+        if batt_pct is not None:
             is_low   = batt_pct <= self.battery_threshold
             states.append({'key': 'battery',    'value': batt_pct})
             states.append({'key': 'batteryLow', 'value': is_low})
@@ -2167,7 +2239,8 @@ class Plugin(indigo.PluginBase):
     # --------------------------------------------------------------------------
     # DEVICE MANAGEMENT
     # --------------------------------------------------------------------------
-    def get_or_create_device(self, name, device_type, device_id, station_id=None):
+    def get_or_create_device(self, name, device_type, device_id, station_id=None,
+                             unproven=False):
         """
         Return an existing Indigo device or create a new one.
         Maintains an in-memory cache (self.device_list) keyed by device_id string.
@@ -2176,6 +2249,9 @@ class Plugin(indigo.PluginBase):
         "Include Station ID in Name" labels EVERY new device, not only the two
         (Outdoor, Wind) that used to pass it. It changes names only: the
         address, which is what finds a device, stays the same as ever.
+
+        `unproven` asks for the not-yet-tested notice on a device of a proven
+        type whose sensor this time is not (a Wind device fed by a WS90).
         """
         try:
             # Check cache first
@@ -2252,7 +2328,7 @@ class Plugin(indigo.PluginBase):
                 folder       = folder_id
             )
             self.device_list[device_id] = new_dev.id
-            if device_type in UNPROVEN_DEVICE_TYPES:
+            if unproven or device_type in UNPROVEN_DEVICE_TYPES:
                 log(f"'{full_name}' is built from Ecowitt's documents and other people's "
                     f"recorded uploads, and has not yet been tested with this sensor. If a "
                     f"reading is missing or looks wrong, please report it on the Highsteads "

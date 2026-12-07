@@ -16,9 +16,13 @@ Every device also shows:
 | **Last Update** | The date and time of the latest reading, such as `2026-09-27 09:15:04`. |
 | **Device Online** | True while readings keep arriving. It turns false when a sensor sends nothing for longer than **Stale Data Timeout** — five minutes to start with — including a sensor that has sent nothing since the plugin last started. |
 
+Each device below says whether it is **proven here**, meaning seen working on my HP2561 station, or **built from the documents, not yet proven**. The first time the plugin makes a device of a kind not yet proven, it logs one line asking for a report.
+
 ## Ecowitt Main Gateway
 
 The gateway or console itself. The device list shows its **Connection Status**.
+
+**Proven here** on the HP2561 console.
 
 | Shown as | What it means |
 |---|---|
@@ -37,6 +41,8 @@ Any other reading the gateway sends that has no place on one of the devices belo
 
 The outdoor temperature and humidity sensor. The device list shows the temperature.
 
+**Proven here** with the HP2561's WH65 outdoor array. A separate WH32 or WH26 outdoor sensor is built from the documents, not yet proven.
+
 | Shown as | What it means |
 |---|---|
 | **Temperature** | The outdoor air temperature. |
@@ -51,6 +57,8 @@ The outdoor temperature and humidity sensor. The device list shows the temperatu
 
 The temperature, humidity and pressure sensor built into the gateway or console. The device list shows the temperature.
 
+**Proven here.**
+
 | Shown as | What it means |
 |---|---|
 | **Temperature** and **Humidity %** | Indoors, where the gateway sits. |
@@ -61,6 +69,8 @@ The temperature, humidity and pressure sensor built into the gateway or console.
 
 The device list shows the wind speed.
 
+**Proven here** with the WH65 outdoor array. The WS80, WS90, WS85 and WH68 arrays are built from the documents, not yet proven, and the first time the plugin makes a Wind Sensor fed by one of them it logs a line asking for a report.
+
 | Shown as | What it means |
 |---|---|
 | **Wind Speed** | The wind speed now. |
@@ -69,11 +79,13 @@ The device list shows the wind speed.
 | **Wind Direction (degrees)** | Where the wind is coming from, from 0 to 360. |
 | **Wind Direction Cardinal** | The same as a compass point, such as `NE` or `WSW`. |
 | **Wind Chill** | The station's own wind chill figure, filled in only if the station sends one. The Outdoor Sensor's **Feels Like** always includes a wind chill the plugin works out. |
-| **Battery %** and **Battery Low** | If the wind sensor reports its battery. The WS90 and WS85 battery readings are built from the documents, not yet proven. |
+| **Battery %** and **Battery Low** | The battery of the array the wind readings come from. A WS80, WS90, WS85 or WH68 reports its own; if the gateway has more than one paired, the WS90 or WS85 that sends the readings is the one shown. A WH65 array shares one battery with the Outdoor and Rain Sensors, so all three show the same figure and only the Outdoor Sensor sends the low-battery Pushover. |
 
 ## Ecowitt Rain Sensor
 
 The device list shows today's rain.
+
+**Proven here** with the WH65 outdoor array's gauge. A separate WH40 gauge is built from the documents, not yet proven.
 
 | Shown as | What it means |
 |---|---|
@@ -81,11 +93,13 @@ The device list shows today's rain.
 | **Rain Event Total** | The rain since the current spell of rain began. |
 | **Hourly Rain**, **Daily Rain**, **Weekly Rain**, **Monthly Rain**, **Yearly Rain** | The rain over each period, as the station counts it. |
 | **Total Rain (all time)** | The station's running total. |
-| **Battery %** and **Battery Low** | If the rain gauge reports its battery. |
+| **Battery %** and **Battery Low** | A WH40 gauge reports its own battery. The gauge on a WH65 array shares the array's battery with the Outdoor and Wind Sensors, so all three show the same figure and only the Outdoor Sensor sends the low-battery Pushover. |
 
 ## Ecowitt Solar/UV Sensor
 
 The device list shows the UV index.
+
+**Proven here.**
 
 | Shown as | What it means |
 |---|---|
@@ -97,6 +111,8 @@ The device list shows the UV index.
 
 One device for each extra temperature and humidity sensor, such as the WH31 or WN31, named by the channel it is set to. The device list shows the temperature.
 
+**Built from the documents, not yet proven.** I have no multi-channel sensor here, so this device was built from Ecowitt's documents and from uploads other people have recorded. If a reading is missing or looks wrong, please tell me on the [GitHub page](https://github.com/Highsteads/Ecowitt/issues) and include one upload from the log, which you can see by ticking **Enable Debug Logging** in the settings.
+
 | Shown as | What it means |
 |---|---|
 | **Channel Number** | The channel the sensor is set to. |
@@ -106,6 +122,8 @@ One device for each extra temperature and humidity sensor, such as the WH31 or W
 ## Ecowitt Soil Sensor 1 to 16
 
 One device for each soil moisture sensor, such as the WH51. The device list shows the moisture.
+
+**Built from the documents, not yet proven.** I have no WH51 here, so this device was built from Ecowitt's documents and from uploads other people have recorded. If a reading is missing or looks wrong, please tell me on the [GitHub page](https://github.com/Highsteads/Ecowitt/issues) and include one upload from the log, which you can see by ticking **Enable Debug Logging** in the settings.
 
 | Shown as | What it means |
 |---|---|
@@ -163,6 +181,8 @@ The WH46 air quality monitor. The device list shows the carbon dioxide level.
 
 The WH57 lightning detector. The device list shows the strike count.
 
+**Built from the documents, not yet proven.** I have no WH57 here, so this device was built from Ecowitt's documents and from uploads other people have recorded. If a reading is missing or looks wrong, please tell me on the [GitHub page](https://github.com/Highsteads/Ecowitt/issues) and include one upload from the log, which you can see by ticking **Enable Debug Logging** in the settings.
+
 | Shown as | What it means |
 |---|---|
 | **Lightning Strike Count** | The number of strikes the station has counted. |
@@ -203,6 +223,8 @@ If you have set the **Total Height** for a sensor in the Ecowitt app, the gatewa
 
 The WN38 black globe thermometer, which measures heat stress. The device list shows the heat stress index.
 
+**Built from the documents, not yet proven.** I have no WN38 here, so this device was built from Ecowitt's documents and from uploads other people have recorded. If a reading is missing or looks wrong, please tell me on the [GitHub page](https://github.com/Highsteads/Ecowitt/issues) and include one upload from the log, which you can see by ticking **Enable Debug Logging** in the settings.
+
 | Shown as | What it means |
 |---|---|
 | **Black Globe Temperature** | The temperature inside the black globe, which takes the sun's heat into account. |
@@ -211,5 +233,7 @@ The WN38 black globe thermometer, which measures heat stress. The device list sh
 ## Batteries
 
 Ecowitt sensors report their batteries in three different ways — some only say "good" or "low", some give a level from 0 to 5, and some give the battery's voltage. The plugin turns each of these into a percentage in **Battery %**, so a sensor that only says "good" or "low" shows 100% or 0%.
+
+A water level sensor reports its pack of eight AA cells in volts, about 3.2 volts when fresh. If it ever sends a figure too low to be that pack, the plugin leaves **Battery %** as it was rather than show a flat battery and send a false alert.
 
 **Battery Low** turns true when the percentage is at or below **Battery Low Threshold** in the settings, 20% to start with. If you tick **Enable Pushover Alerts**, you get one Pushover message when a battery goes low, and another only after it has recovered and gone low again.

@@ -16,9 +16,12 @@ The plugin now reads the readings under the names Ecowitt gateways really send. 
 - **WH52 soil sensors** appear with their moisture, temperature, conductivity and battery. A WH51 on the same channel number keeps its own device.
 - **Water level sensors** (LDS01) appear, up to four of them. Where you have set the Total Height in the Ecowitt app, the plugin uses the gateway's own depth and height. The battery percentage now follows the sensor's pack of eight AA cells, so a flat pack shows as low instead of full.
 - The **WH46** shows its own carbon dioxide reading rather than the display console's. The **WH45** gains its 24-hour PM2.5 average and its battery.
-- The **WS90** and **WS85** batteries show on the Wind Sensor.
+- The **WS90** and **WS85** batteries show on the Wind Sensor. Where a gateway has more than one wind array paired, the Wind Sensor shows the battery of the one its readings come from.
+- The **Wind** and **Rain Sensors** on a WH65 outdoor array show the array's battery, which they share with the Outdoor Sensor, instead of 0. Only the Outdoor Sensor sends the low-battery Pushover for it, so one flat battery gives one message.
+- A water level sensor battery figure too low to be its pack of AA cells is no longer shown as a flat battery.
+- Every sensor in the [guide](devices.md) and the README is now marked **proven here** or **built from the documents, not yet proven**. The proven ones are the gateway, Outdoor, Indoor, Wind, Rain and Solar/UV Sensors on my HP2561 station.
 
-I have none of these sensors, so all of this is built from Ecowitt's documents and uploads other people have recorded, not yet proven. When the plugin makes one of these devices for the first time, the log asks you to tell me how it went.
+I have none of the other sensors, so they are built from Ecowitt's documents and uploads other people have recorded, not yet proven. When the plugin makes a device for one of them for the first time, including a Wind Sensor fed by a WS80, WS90, WS85 or WH68, the log asks you to tell me how it went.
 
 ## 2.7.0 — 3 December 2026
 

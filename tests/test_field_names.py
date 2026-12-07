@@ -25,7 +25,12 @@
 #   * WH52_GW2000B: channel-1 values from a real GW2000B_V1.6.0 posted by
 #     kernelcraft on home-assistant-libs/aioecowitt pull request 337.
 #   * LDS01: values from the aioecowitt log lines in home-assistant/core issue
-#     137212 ("Unhandled sensor type thi_ch1 value 2425" and so on).
+#     137212 ("Unhandled sensor type thi_ch1 value 2425" and so on): air_ch1
+#     1092, depth_ch1 1326, thi_ch1 2425, ldsbatt1 3.18. (A comment block
+#     further down that issue shows a later upload with depth 1340 and air 1078;
+#     the log lines are used here.)
+#   * GW2000A_2 also carries the capture's ws90cap_volt 5.2 and ws90_ver 115,
+#     which name the WS90 as the array the wind readings come from.
 #   * The 'legacy' fixtures use the names this plugin read from 2.0.0 to 2.7.0.
 #     No source shows a gateway sending them; they are kept so that a gateway
 #     which does is not broken by 2.7.1.
@@ -169,6 +174,7 @@ GW2000A_2 = {   # ecowitt2mqtt payload_gw2000a_2.json
     "tf_co2": "62.2", "humi_co2": "61", "pm25_co2": "4.9", "pm25_24h_co2": "7.5",
     "pm10_co2": "6.1", "pm10_24h_co2": "7.8", "co2": "455", "co2_24h": "473",
     "co2_batt": "6", "wh80batt": "3.28", "wh90batt": "3.22",
+    "ws90cap_volt": "5.2", "ws90_ver": "115",
 }
 HP2550_PRO = {  # ecowitt2mqtt payload_pthp2550pro.json
     "stationtype": "EasyWeatherV1.5.9", "model": "PT-HP2550_Pro_V1.6.7",
@@ -179,7 +185,7 @@ WH52_GW2000B = {  # aioecowitt PR 337, a real GW2000B_V1.6.0
     "soil_ec_ad1": "565", "soil_ec_hum_ad1": "1073", "soil_ec_batt1": "1.54",
 }
 LDS01 = {  # home-assistant/core issue 137212
-    "air_ch1": "1092", "depth_ch1": "1340", "thi_ch1": "2425", "ldsbatt1": "3.18",
+    "air_ch1": "1092", "depth_ch1": "1326", "thi_ch1": "2425", "ldsbatt1": "3.18",
 }
 
 
@@ -268,6 +274,43 @@ class TestLeak(unittest.TestCase):
             self.assertEqual(set(dev.states) - declared_states("ecowittLeak"), set())
 
 
+class TestChannelField(unittest.TestCase):
+    def test_empty_value_falls_through_to_the_next_name(self):
+        self.assertEqual(MOD.channel_field({"pm25_ch1": "", "pm25_1": "5"}, MOD.PM25_FIELDS, 1),
+                         ("pm25_1", "5"))
+
+    def test_none_falls_through_to_the_next_name(self):
+        self.assertEqual(MOD.channel_field({"leak_ch2": None, "leak2": "1"}, MOD.LEAK_FIELDS, 2),
+                         ("leak2", "1"))
+
+    def test_nothing_usable(self):
+        self.assertEqual(MOD.channel_field({"pm25_ch1": ""}, MOD.PM25_FIELDS, 1), (None, None))
+
+    def test_zero_is_a_value(self):
+        self.assertEqual(MOD.channel_field({"leak_ch1": 0}, MOD.LEAK_FIELDS, 1), ("leak_ch1", 0))
+
+    def test_empty_pm25_does_not_hide_the_old_name(self):
+        p = fresh_plugin()
+        p.update_pm25_devices({"pm25_ch1": "", "pm25_1": "5"})
+        self.assertEqual(by_address("ecowittPM25")["pm25_1"].states["pm25"], "5")
+
+
+class TestLeakValue(unittest.TestCase):
+    def test_spaces_round_the_value_are_ignored(self):
+        p = fresh_plugin()
+        p.update_leak_devices({"leak_ch1": " 1 ", "leak_ch2": "0 "})
+        devs = by_address("ecowittLeak")
+        self.assertIs(devs["leak_1"].states["leakDetected"], True)
+        self.assertEqual(devs["leak_1"].states["leakStatus"], "Leak Detected")
+        self.assertIs(devs["leak_2"].states["leakDetected"], False)
+        self.assertEqual(devs["leak_2"].states["leakStatus"], "No Leak")
+
+    def test_empty_current_name_falls_back_to_the_old_one(self):
+        p = fresh_plugin()
+        p.update_leak_devices({"leak_ch1": "", "leak1": "1"})
+        self.assertIs(by_address("ecowittLeak")["leak_1"].states["leakDetected"], True)
+
+
 class TestWH52(unittest.TestCase):
     def test_current_names(self):
         p = fresh_plugin()
@@ -313,9 +356,9 @@ class TestWH52(unittest.TestCase):
 
 class TestLdsReading(unittest.TestCase):
     def test_gateway_figures_win_when_total_height_is_set(self):
-        dist, water, pct, tank = MOD.lds_reading("1092", "1340", "2425", 1000)
-        self.assertEqual((dist, water, tank), (1092.0, 1340.0, 2425.0))
-        self.assertAlmostEqual(pct, 55.26, places=2)
+        dist, water, pct, tank = MOD.lds_reading("1092", "1326", "2425", 1000)
+        self.assertEqual((dist, water, tank), (1092.0, 1326.0, 2425.0))
+        self.assertAlmostEqual(pct, 54.68, places=2)
 
     def test_total_height_without_depth_uses_air(self):
         dist, water, pct, tank = MOD.lds_reading("425", None, "2425", 1000)
@@ -339,8 +382,8 @@ class TestLDS(unittest.TestCase):
         dev = devs["lds"]
         self.assertEqual(dev.name, "Ecowitt Water Level Sensor")
         self.assertEqual(dev.states["distanceMm"], "1092.0")
-        self.assertEqual(dev.states["waterLevelMm"], "1340.0")
-        self.assertEqual(dev.states["waterLevelPct"], "55.3")
+        self.assertEqual(dev.states["waterLevelMm"], "1326.0")
+        self.assertEqual(dev.states["waterLevelPct"], "54.7")
         self.assertEqual(dev.states["tankHeightMm"], "2425")
         self.assertEqual(dev.states["battery"], 88)
 
@@ -360,6 +403,8 @@ class TestLDS(unittest.TestCase):
     def test_legacy_names_still_work(self):
         p = fresh_plugin()
         p.update_lds_device({"ldsdistance": "250", "ldsbatt": "3.16"})
+        # the old names belong to channel 1 only: one device, not four
+        self.assertEqual(set(by_address("ecowittLDS")), {"lds"})
         dev = by_address("ecowittLDS")["lds"]
         self.assertEqual(dev.states["distanceMm"], "250.0")
         self.assertEqual(dev.states["waterLevelMm"], "750.0")
@@ -374,6 +419,54 @@ class TestLDS(unittest.TestCase):
         dev = by_address("ecowittLDS")["lds"]
         self.assertEqual(dev.states["battery"], 10)
         self.assertIs(dev.states["batteryLow"], True)
+
+    def test_old_names_with_channel_one_battery_make_one_device(self):
+        p = fresh_plugin()
+        p.update_lds_device({"distance": "400", "ldsbatt": "3.3"})
+        self.assertEqual(set(by_address("ecowittLDS")), {"lds"})
+
+
+class TestLdsBatteryGuard(unittest.TestCase):
+    """A value under 2.0 V cannot be the LDS01's eight-AA pack (review, 07-12)."""
+
+    def _battery(self, data):
+        p = fresh_plugin()
+        p.pushover_enabled = True
+        sent = []
+        p.send_pushover_alert = lambda title, message: sent.append(message) or True
+        p.update_lds_device(data)
+        return by_address("ecowittLDS")["lds"].states, sent
+
+    def test_zero_is_the_good_flag(self):
+        states, sent = self._battery({"ldsdistance": "250", "ldsbatt": "0"})
+        self.assertEqual(states["battery"], 100)
+        self.assertIs(states["batteryLow"], False)
+        self.assertEqual(sent, [])
+
+    def test_one_is_the_low_flag(self):
+        states, sent = self._battery({"ldsdistance": "250", "ldsbatt": "1"})
+        self.assertEqual(states["battery"], 0)
+        self.assertIs(states["batteryLow"], True)
+        self.assertEqual(len(sent), 1)
+
+    def test_single_cell_voltage_is_unknown_not_flat(self):
+        for raw in ("1.5", "0.6", "1.99", "abc", ""):
+            with self.subTest(raw=raw):
+                states, sent = self._battery({"ldsdistance": "250", "ldsbatt": raw})
+                self.assertNotIn("battery", states)
+                self.assertNotIn("batteryLow", states)
+                self.assertEqual(sent, [])
+                self.assertEqual(states["distanceMm"], "250.0")
+
+    def test_channel_battery_is_guarded_too(self):
+        states, sent = self._battery({"air_ch1": "500", "ldsbatt1": "1.4"})
+        self.assertNotIn("battery", states)
+        self.assertEqual(sent, [])
+
+    def test_pack_at_two_volts_still_reads_as_flat(self):
+        states, _sent = self._battery({"air_ch1": "500", "ldsbatt1": "2.0"})
+        self.assertEqual(states["battery"], 0)
+        self.assertIs(states["batteryLow"], True)
 
     def test_states_are_declared(self):
         p = fresh_plugin()
@@ -413,6 +506,101 @@ class TestWindBattery(unittest.TestCase):
         p.update_wind_device({"windspeedmph": "1.0", "ws90batt": "3.3"})
         self.assertEqual(created_of("ecowittWind")[0].states["battery"], 100)
 
+    def test_a_ws90_reads_its_own_battery_beside_a_ws80(self):
+        # GW2000A_2 carries both wh80batt (3.28) and wh90batt (3.22), and the
+        # WS90's ws90cap_volt / ws90_ver say the wind readings are the WS90's.
+        p = fresh_plugin()
+        p.update_wind_device(dict(GW2000A_2, windspeedmph="1.0"))
+        self.assertEqual(created_of("ecowittWind")[0].states["battery"], 92)
+
+    def test_a_ws85_reads_its_own_battery_beside_a_ws80(self):
+        p = fresh_plugin()
+        p.update_wind_device({"windspeedmph": "1.0", "wh80batt": "3.3",
+                              "wh85batt": "2.8", "ws85cap_volt": "4.1"})
+        self.assertEqual(created_of("ecowittWind")[0].states["battery"], 50)
+
+    def test_without_a_marker_the_list_order_holds(self):
+        data = dict(GW2000A_2, windspeedmph="1.0")
+        data.pop("ws90cap_volt")
+        data.pop("ws90_ver")
+        p = fresh_plugin()
+        p.update_wind_device(data)
+        self.assertEqual(created_of("ecowittWind")[0].states["battery"], 98)
+
+    def test_marker_without_its_battery_uses_the_list(self):
+        p = fresh_plugin()
+        p.update_wind_device({"windspeedmph": "1.0", "ws90_ver": "115", "wh80batt": "3.3"})
+        self.assertEqual(created_of("ecowittWind")[0].states["battery"], 100)
+
+
+class TestArrayBattery(unittest.TestCase):
+    """The WH65 array shares wh65batt between the Outdoor, Wind and Rain devices.
+
+    Before 2.7.1 only the Outdoor device read it, so on the house's HP2561 the
+    Wind and Rain devices showed battery 0 with batteryLow False.
+    """
+
+    def _plugin(self):
+        p = fresh_plugin()
+        p.pushover_enabled = True
+        self.sent = []
+        p.send_pushover_alert = lambda title, message: self.sent.append(message) or True
+        return p
+
+    def _house_upload(self, flag):
+        # the WH65 fields the HP2561 sends (names in update_outdoor_device etc.)
+        return {"tempf": "50.0", "humidity": "80", "windspeedmph": "3.0",
+                "winddir": "200", "rainratein": "0.000", "dailyrainin": "0.000",
+                "wh65batt": flag}
+
+    def test_good_array_battery_reaches_wind_and_rain(self):
+        p = self._plugin()
+        data = self._house_upload("0")
+        p.update_outdoor_device(data)
+        p.update_wind_device(data)
+        p.update_rain_device(data)
+        for dtype in ("ecowittOutdoor", "ecowittWind", "ecowittRain"):
+            with self.subTest(dtype=dtype):
+                dev = created_of(dtype)[0]
+                self.assertEqual(dev.states["battery"], 100)
+                self.assertIs(dev.states["batteryLow"], False)
+        self.assertEqual(self.sent, [])
+
+    def test_low_array_battery_shows_on_all_three_but_alerts_once(self):
+        p = self._plugin()
+        data = self._house_upload("1")
+        p.update_outdoor_device(data)
+        p.update_wind_device(data)
+        p.update_rain_device(data)
+        for dtype in ("ecowittOutdoor", "ecowittWind", "ecowittRain"):
+            with self.subTest(dtype=dtype):
+                dev = created_of(dtype)[0]
+                self.assertEqual(dev.states["battery"], 0)
+                self.assertIs(dev.states["batteryLow"], True)
+        self.assertEqual(len(self.sent), 1)
+        self.assertIn("Outdoor", self.sent[0])
+
+    def test_a_wh40_gauge_keeps_its_own_battery_and_alert(self):
+        p = self._plugin()
+        p.update_rain_device({"rainratein": "0.0", "wh40batt": "1", "wh65batt": "0"})
+        dev = created_of("ecowittRain")[0]
+        self.assertEqual(dev.states["battery"], 0)
+        self.assertEqual(len(self.sent), 1)
+
+    def test_a_ws80_keeps_its_own_battery_and_alert(self):
+        p = self._plugin()
+        p.update_wind_device({"windspeedmph": "1.0", "wh80batt": "2.4", "wh65batt": "0"})
+        dev = created_of("ecowittWind")[0]
+        self.assertEqual(dev.states["battery"], 10)
+        self.assertEqual(len(self.sent), 1)
+
+    def test_no_battery_field_writes_no_battery(self):
+        p = self._plugin()
+        p.update_wind_device({"windspeedmph": "1.0"})
+        p.update_rain_device({"rainratein": "0.0"})
+        self.assertNotIn("battery", created_of("ecowittWind")[0].states)
+        self.assertNotIn("battery", created_of("ecowittRain")[0].states)
+
 
 class TestUnprovenNotice(unittest.TestCase):
     def _notices(self):
@@ -429,8 +617,52 @@ class TestUnprovenNotice(unittest.TestCase):
 
     def test_not_logged_for_proven_devices(self):
         p = fresh_plugin()
-        p.update_wind_device({"windspeedmph": "1.0"})
+        p.update_wind_device({"windspeedmph": "1.0", "wh65batt": "0"})
+        p.update_outdoor_device({"tempf": "50.0", "wh65batt": "0"})
+        p.update_rain_device({"rainratein": "0.0", "wh65batt": "0"})
+        p.update_indoor_device({"tempinf": "68.0"})
+        p.update_solar_device({"solarradiation": "10.0", "uv": "0"})
         self.assertEqual(self._notices(), [])
+
+    # One upload per unproven type, sent through the whole dispatcher.
+    TRIGGERS = {
+        "ecowittPM25":         {"pm25_ch1": "5"},
+        "ecowittLeak":         {"leak_ch1": "0"},
+        "ecowittLDS":          {"air_ch1": "500"},
+        "ecowittWH46":         {"pm1_co2": "2", "co2": "455"},
+        "ecowittWH52":         {"soil_ec1": "480"},
+        "ecowittSoil":         {"soilmoisture1": "30"},
+        "ecowittMultiChannel": {"temp1f": "60.0"},
+        "ecowittLightning":    {"lightning_num": "0"},
+        "ecowittWN38":         {"bgt": "70.0"},
+    }
+
+    def test_every_unproven_type_has_a_trigger(self):
+        self.assertEqual(set(self.TRIGGERS), set(MOD.UNPROVEN_DEVICE_TYPES))
+
+    def test_logged_once_for_every_unproven_type(self):
+        for dtype in MOD.UNPROVEN_DEVICE_TYPES:
+            with self.subTest(dtype=dtype):
+                p = fresh_plugin()
+                p.expected_passkey = ""
+                p.update_main_device = lambda data: None
+                p.process_weather_data(dict(self.TRIGGERS[dtype]))
+                p.process_weather_data(dict(self.TRIGGERS[dtype]))
+                made = created_of(dtype)
+                self.assertEqual(len(made), 1)
+                notices = self._notices()
+                self.assertEqual(len(notices), 1)
+                self.assertIn(made[0].name, notices[0])
+
+    def test_wind_array_variants_log_the_notice(self):
+        for field in MOD.UNPROVEN_WIND_BATTERY_FIELDS:
+            with self.subTest(field=field):
+                p = fresh_plugin()
+                p.update_wind_device({"windspeedmph": "1.0", field: "3.2"})
+                p.update_wind_device({"windspeedmph": "1.0", field: "3.2"})
+                notices = self._notices()
+                self.assertEqual(len(notices), 1)
+                self.assertIn("Ecowitt Wind Sensor", notices[0])
 
 
 class TestDispatchFromAFullUpload(unittest.TestCase):
@@ -444,14 +676,13 @@ class TestDispatchFromAFullUpload(unittest.TestCase):
         data.update(GW2000A_2)
         data.update(WH52_GW2000B)
         data.update(LDS01)
-        data.pop("wh80batt")   # leave the WS90 as the only wind-array battery
-        data["windspeedmph"] = "2.0"
+        data["windspeedmph"] = "2.0"   # wh80batt and wh90batt both present
         p.process_weather_data(data)
         self.assertIn("pm25_1", by_address("ecowittPM25"))
         self.assertIn("wh45", by_address("ecowittPM25"))
         self.assertEqual(len(created_of("ecowittLeak")), 4)
         self.assertIn("wh52_1", by_address("ecowittWH52"))
-        self.assertIn("lds", by_address("ecowittLDS"))
+        self.assertEqual(set(by_address("ecowittLDS")), {"lds"})
         self.assertEqual(created_of("ecowittWind")[0].states["battery"], 92)
         errors = [m for lvl, m in LOGGED if lvl >= logging.ERROR]
         self.assertEqual(errors, [])
