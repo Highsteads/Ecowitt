@@ -41,7 +41,7 @@ Any other reading the gateway sends that has no place on one of the devices belo
 
 The outdoor temperature and humidity sensor. The device list shows the temperature.
 
-**Proven here** with the HP2561's WH65 outdoor array. A separate WH32 or WH26 outdoor sensor is built from the documents, not yet proven.
+**Proven here** with the HP2561's WH65 outdoor array. A separate WH32 or WH26 outdoor sensor is built from the documents, not yet proven, and the first time the plugin makes an Outdoor Sensor fed by one it logs a line asking for a report.
 
 | Shown as | What it means |
 |---|---|
@@ -79,13 +79,13 @@ The device list shows the wind speed.
 | **Wind Direction (degrees)** | Where the wind is coming from, from 0 to 360. |
 | **Wind Direction Cardinal** | The same as a compass point, such as `NE` or `WSW`. |
 | **Wind Chill** | The station's own wind chill figure, filled in only if the station sends one. The Outdoor Sensor's **Feels Like** always includes a wind chill the plugin works out. |
-| **Battery %** and **Battery Low** | The battery of the array the wind readings come from. A WS80, WS90, WS85 or WH68 reports its own; if the gateway has more than one paired, the WS90 or WS85 that sends the readings is the one shown. A WH65 array shares one battery with the Outdoor and Rain Sensors, so all three show the same figure and only the Outdoor Sensor sends the low-battery Pushover. |
+| **Battery %** and **Battery Low** | The wind array's battery. A WS80, WS90, WS85 or WH68 reports its own. If more than one is paired, the plugin shows the WS90's or WS85's battery when that array's own readings show it is there; Ecowitt does not say which array the gateway takes the wind readings from in that case, so the figure may belong to the other one. A WH65 array shares one battery with the Outdoor and Rain Sensors, so all three show the same figure and only the Outdoor Sensor sends the low-battery Pushover. |
 
 ## Ecowitt Rain Sensor
 
 The device list shows today's rain.
 
-**Proven here** with the WH65 outdoor array's gauge. A separate WH40 gauge is built from the documents, not yet proven.
+**Proven here** with the WH65 outdoor array's gauge. A separate WH40 gauge is built from the documents, not yet proven, and the first time the plugin makes a Rain Sensor fed by one it logs a line asking for a report.
 
 | Shown as | What it means |
 |---|---|

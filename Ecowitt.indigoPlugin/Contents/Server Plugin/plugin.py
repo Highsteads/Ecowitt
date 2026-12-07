@@ -7,17 +7,19 @@
 #              Aercus Instruments, Bresser and other brands using the same protocol.
 #              Tested with: Ecowitt HP2561 (7-in-1 Wi-Fi Solar Weather Station)
 # Author:      CliveS & Claude Fable 5.1; Claude Opus 5.5 (2.5.6, 2.5.7, 2.6.0, 2.7.0, 2.7.1)
-# Date:        07-12-2026 23:21
+# Date:        07-12-2026 23:34
 # Version:     2.7.1
 #
 # v2.7.1 (07-12-2026): read the upload field names gateways really send for
 #   PM2.5 (pm25_ch), leak (leak_ch), WH52 (soil_ec), LDS01 (air_ch/depth_ch/
 #   thi_ch, four channels), WH45/WH46 CO2 (co2) and the WS90/WS85 battery
 #   (wh90batt/wh85batt). The old names are still read. See UPLOAD FIELD NAMES.
-#   The Wind battery follows the array its readings come from; the Wind and Rain
-#   devices carry the WH65 array's shared wh65batt (alerting once, via Outdoor);
-#   an LDS battery under 2.0 V is a flag or unknown, never a flat pack; every
-#   type the house lacks logs the not-yet-tested notice when first made.
+#   The Wind battery prefers the WS90's or WS85's own battery when that array's
+#   own fields show it is paired; the Wind and Rain devices carry the WH65
+#   array's shared wh65batt (alerting once, via Outdoor); an LDS battery under
+#   2.0 V is unknown (no write, no alert), never a flat pack; every type the
+#   house lacks, and a Wind, Rain or Outdoor device fed by hardware the house
+#   lacks, logs the not-yet-tested notice when first made.
 #
 # v2.7.0 (03-12-2026): the Solar/UV Sensor also gives its light level in lux
 #   (state illuminance), so a plugin or trigger wanting lux can read it.
@@ -623,6 +625,19 @@ UNPROVEN_DEVICE_TYPES = ("ecowittPM25", "ecowittLeak", "ecowittLDS",
 # WS85 and WH68 arrays that report their own battery are not.
 UNPROVEN_WIND_BATTERY_FIELDS = WIND_BATTERY_FIELDS
 
+# Likewise the Rain and Outdoor devices are proven on the WH65 array only. A
+# separate WH40 rain gauge reports wh40batt, and a separate WH32 / WH26 outdoor
+# sensor reports wh26batt (aioecowitt; wh32batt is also accepted as a marker).
+# An upload carrying one of these, and not the WH65's wh65batt, is fed by
+# hardware this house does not have.
+UNPROVEN_RAIN_MARKERS    = ("wh40batt",)
+UNPROVEN_OUTDOOR_MARKERS = ("wh26batt", "wh32batt")
+
+
+def fed_by_unproven(data, markers):
+    """True when the upload shows hardware named by `markers` and no WH65 array."""
+    return ARRAY_BATTERY_FIELD not in data and any(m in data for m in markers)
+
 
 def wind_battery_field(data):
     """The battery field that belongs to the wind array this upload reports.
@@ -647,20 +662,17 @@ def lds_battery_percent(raw, field_name):
 
     The LDS01 reports its eight-AA pack in volts, about 3.2 V fresh (see
     _BATT_VOLTAGE_HI_FIELDS), and 2.3 V reads 0%. No source shows it sending
-    anything else, but a value under 2.0 V cannot be that pack: read 0 and 1 as
-    the good/low flag other Ecowitt sensors use, and anything else, or a value
-    that is not a number, as unknown, so a flat battery is never claimed (and
-    no alert sent) on a figure that is not a voltage at all.
+    anything else, and a value under 2.0 V cannot be that pack, so it is
+    unknown, as is a value that is not a number: no battery is written and no
+    alert sent on a figure that is not the pack's voltage. (Reading 0 and 1 as
+    a good/low flag was considered and dropped: no source shows the LDS01
+    sending one.)
     """
     try:
         v = float(raw)
     except (TypeError, ValueError):
         return None
     if v < 2.0:
-        if v == 0:
-            return 100
-        if v == 1:
-            return 0
         return None
     return battery_to_percent(v, field_name)
 
@@ -1394,7 +1406,9 @@ class Plugin(indigo.PluginBase):
     def update_outdoor_device(self, data):
         try:
             station_id = str(data.get('PASSKEY', ''))
-            dev        = self.get_or_create_device("Outdoor Sensor", DEVICE_TYPE_OUTDOOR, "outdoor", station_id)
+            dev        = self.get_or_create_device(
+                "Outdoor Sensor", DEVICE_TYPE_OUTDOOR, "outdoor", station_id,
+                unproven=fed_by_unproven(data, UNPROVEN_OUTDOOR_MARKERS))
             if not dev:
                 return
 
@@ -1562,7 +1576,9 @@ class Plugin(indigo.PluginBase):
 
     def update_rain_device(self, data):
         try:
-            dev = self.get_or_create_device("Rain Sensor", DEVICE_TYPE_RAIN, "rain")
+            dev = self.get_or_create_device(
+                "Rain Sensor", DEVICE_TYPE_RAIN, "rain",
+                unproven=fed_by_unproven(data, UNPROVEN_RAIN_MARKERS))
             if not dev:
                 return
 

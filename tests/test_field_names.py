@@ -437,20 +437,9 @@ class TestLdsBatteryGuard(unittest.TestCase):
         p.update_lds_device(data)
         return by_address("ecowittLDS")["lds"].states, sent
 
-    def test_zero_is_the_good_flag(self):
-        states, sent = self._battery({"ldsdistance": "250", "ldsbatt": "0"})
-        self.assertEqual(states["battery"], 100)
-        self.assertIs(states["batteryLow"], False)
-        self.assertEqual(sent, [])
-
-    def test_one_is_the_low_flag(self):
-        states, sent = self._battery({"ldsdistance": "250", "ldsbatt": "1"})
-        self.assertEqual(states["battery"], 0)
-        self.assertIs(states["batteryLow"], True)
-        self.assertEqual(len(sent), 1)
-
-    def test_single_cell_voltage_is_unknown_not_flat(self):
-        for raw in ("1.5", "0.6", "1.99", "abc", ""):
+    def test_anything_under_two_volts_is_unknown_not_flat(self):
+        # no source shows the LDS01 sending a 0/1 flag, so 0 and 1 are unknown too
+        for raw in ("0", "1", "1.5", "0.6", "1.99", "abc", ""):
             with self.subTest(raw=raw):
                 states, sent = self._battery({"ldsdistance": "250", "ldsbatt": raw})
                 self.assertNotIn("battery", states)
@@ -653,6 +642,36 @@ class TestUnprovenNotice(unittest.TestCase):
                 notices = self._notices()
                 self.assertEqual(len(notices), 1)
                 self.assertIn(made[0].name, notices[0])
+
+    def test_rain_and_outdoor_fed_by_other_hardware_log_the_notice(self):
+        cases = (
+            ("update_rain_device",    {"rainratein": "0.0", "wh40batt": "0"}, "Ecowitt Rain Sensor"),
+            ("update_outdoor_device", {"tempf": "50.0", "wh26batt": "0"},     "Ecowitt Outdoor Sensor"),
+            ("update_outdoor_device", {"tempf": "50.0", "wh32batt": "0"},     "Ecowitt Outdoor Sensor"),
+        )
+        for method, data, name in cases:
+            with self.subTest(method=method, data=data):
+                p = fresh_plugin()
+                getattr(p, method)(dict(data))
+                getattr(p, method)(dict(data))
+                notices = self._notices()
+                self.assertEqual(len(notices), 1)
+                self.assertIn(name, notices[0])
+
+    def test_rain_and_outdoor_on_the_wh65_array_log_nothing(self):
+        cases = (
+            ("update_rain_device",    {"rainratein": "0.0", "wh65batt": "0"}),
+            ("update_rain_device",    {"rainratein": "0.0", "wh65batt": "0", "wh40batt": "0"}),
+            ("update_rain_device",    {"rainratein": "0.0"}),
+            ("update_outdoor_device", {"tempf": "50.0", "wh65batt": "0"}),
+            ("update_outdoor_device", {"tempf": "50.0", "wh65batt": "0", "wh26batt": "0"}),
+            ("update_outdoor_device", {"tempf": "50.0"}),
+        )
+        for method, data in cases:
+            with self.subTest(method=method, data=data):
+                p = fresh_plugin()
+                getattr(p, method)(dict(data))
+                self.assertEqual(self._notices(), [])
 
     def test_wind_array_variants_log_the_notice(self):
         for field in MOD.UNPROVEN_WIND_BATTERY_FIELDS:
