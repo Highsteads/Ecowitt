@@ -6,9 +6,14 @@
 #              Compatible with Ecowitt, Fine Offset, Ambient Weather, Froggit,
 #              Aercus Instruments, Bresser and other brands using the same protocol.
 #              Tested with: Ecowitt HP2561 (7-in-1 Wi-Fi Solar Weather Station)
-# Author:      CliveS & Claude Fable 5.1; Claude Opus 5.5 (2.5.6, 2.5.7, 2.6.0, 2.7.0)
-# Date:        03-12-2026 23:20
-# Version:     2.7.0
+# Author:      CliveS & Claude Fable 5.1; Claude Opus 5.5 (2.5.6, 2.5.7, 2.6.0, 2.7.0, 2.7.1)
+# Date:        07-12-2026 23:07
+# Version:     2.7.1
+#
+# v2.7.1 (07-12-2026): read the upload field names gateways really send for
+#   PM2.5 (pm25_ch), leak (leak_ch), WH52 (soil_ec), LDS01 (air_ch/depth_ch/
+#   thi_ch, four channels), WH45/WH46 CO2 (co2) and the WS90/WS85 battery
+#   (wh90batt/wh85batt). The old names are still read. See UPLOAD FIELD NAMES.
 #
 # v2.7.0 (03-12-2026): the Solar/UV Sensor also gives its light level in lux
 #   (state illuminance), so a plugin or trigger wanting lux can read it.
@@ -529,7 +534,125 @@ _BATT_LEVEL_FIELDS = ("pm25batt", "leakbatt", "co2_batt", "wh57batt")
 
 # Multi-cell VOLTAGE array sensors whose span is ~2.3V (empty) to 3.3V (full),
 # not the 1.2-1.6V single-cell span used by soil/leaf probes.
-_BATT_VOLTAGE_HI_FIELDS = ("wh80batt", "ws80batt", "wh90batt", "ws90batt", "ws85batt", "wh68batt")
+# 2.7.1: wh85batt is the WS85's name in the upload (aioecowitt), and ldsbatt /
+# ldsbatt1-4 belong here too: the LDS01 runs on a pack of eight AA cells
+# (Ecowitt's LDS01 manual, section 1.5.1) and reports about 3.16-3.18 V when
+# fresh (home-assistant/core issue 137212). Decoded as a single cell it read
+# 100% all the way down to 1.6 V, so a flat pack never raised an alert.
+_BATT_VOLTAGE_HI_FIELDS = ("wh80batt", "ws80batt", "wh90batt", "ws90batt", "wh85batt",
+                           "ws85batt", "wh68batt", "ldsbatt")
+
+
+# ------------------------------------------------------------------------------
+# UPLOAD FIELD NAMES (2.7.1)
+# ------------------------------------------------------------------------------
+# Each reading below can arrive under more than one name, and every name in a
+# tuple is accepted. The FIRST name is the one gateways are known to send in
+# the Ecowitt "Customized" upload; the later ones are the names this plugin
+# has read since 2.0.0, which no source found on 07-Dec-2026 shows a gateway
+# sending, but which are kept so that nothing that works today stops working.
+#
+# Where the first names come from (all read 07-Dec-2026):
+#   * PM2.5 pm25_ch{n} / pm25_avg_24h_ch{n}: captured uploads in ecowitt2mqtt's
+#     tests (GW2000A_V2.1.4 and an HP2550 Pro on EasyWeatherV1.5.9), the
+#     weewx-interceptor Ecowitt parser, and aioecowitt's field map.
+#   * Leak leak_ch{n}: a captured GW2000A_V2.1.4 upload in ecowitt2mqtt's tests,
+#     aioecowitt, and the Ecowitt Weather Station Indigo plugin.
+#   * WH52 soil_ec{n}, soil_ec_hum{n}, soil_ec_temp{n} (degF), soil_ec_batt{n}:
+#     a real GW2000B_V1.6.0 upload posted on aioecowitt pull request 337, and
+#     aioecowitt's field map. A WH52 on these names sends no soilmoisture{n}.
+#   * LDS01 air_ch{n}, depth_ch{n}, thi_ch{n}, ldsbatt{n}, channels 1-4: real
+#     upload values in home-assistant/core issue 137212, aioecowitt, and
+#     Ecowitt's own local API library (wittiot), which names the third
+#     "Total Height". Air is the gap from the sensor down to the surface;
+#     Depth is Total Height minus Air (Ecowitt's LDS01 manual, section 5).
+#   * WH45/WH46 CO2 is "co2" (with co2_24h, pm25_24h_co2 and co2_batt);
+#     "co2in" is the display console's own CO2 sensor (aioecowitt, and a
+#     captured GW2000A upload in ecowitt2mqtt).
+#   * WS90 and WS85 batteries are wh90batt and wh85batt (ecowitt2mqtt captures
+#     from GW2000A and GW3000A, and aioecowitt).
+PM25_FIELDS      = ("pm25_ch{n}", "pm25_{n}")
+PM25_AVG_FIELDS  = ("pm25_avg_24h_ch{n}", "pm25_24h_{n}")
+LEAK_FIELDS      = ("leak_ch{n}", "leak{n}")
+
+# A WH52 arrives in one of two sets of names, told apart by its EC field. The
+# moisture, temperature and battery are read from the SAME set as the EC: on
+# the current names a WH51 on the same channel number sends soilmoisture{n},
+# and that must not be mistaken for the WH52's moisture.
+WH52_FIELD_SETS = (
+    {"ec": "soil_ec{n}", "moisture": "soil_ec_hum{n}",
+     "temp_f": "soil_ec_temp{n}", "batt": "soil_ec_batt{n}"},
+    {"ec": "soilec{n}",  "moisture": "soilmoisture{n}",
+     "temp_f": "soiltemp{n}f",   "batt": "soilbatt{n}"},
+)
+
+WIND_BATTERY_FIELDS = ("wh80batt", "wh90batt", "ws90batt", "wh85batt", "ws85batt", "wh68batt")
+WH46_CO2_FIELDS     = ("co2", "co2in")
+
+LDS_CHANNELS          = 4
+LDS_LEGACY_DIST_FIELDS = ("ldsdistance", "distance", "lds_distance")
+
+# Device types whose sensors this house does not own, so every reading they show
+# is built from the documents and other people's captured uploads, not proven
+# on real hardware. A new device of one of these types logs one line asking
+# for a report.
+UNPROVEN_DEVICE_TYPES = ("ecowittPM25", "ecowittLeak", "ecowittLDS",
+                         "ecowittWH46", "ecowittWH52")
+
+
+def channel_field(data, names, n):
+    """The first of `names` (each with {n} for the channel) present in `data`
+    with a real value. Returns (field_name, value), or (None, None)."""
+    for pattern in names:
+        key = pattern.format(n=n)
+        val = data.get(key)
+        if val is not None and val != "":
+            return key, val
+    return None, None
+
+
+def first_field(data, names):
+    """channel_field for fields with no channel number."""
+    return channel_field(data, names, 0)
+
+
+def lds_reading(air_mm, depth_mm, total_mm, configured_height_mm):
+    """Work out one LDS channel's figures.
+
+    The gateway sends Air (sensor to surface) and, once a Total Height has been
+    set in the Ecowitt app, Depth and Total Height as well. When it sends a
+    Total Height above zero with a Depth, those are the sensor's own figures and
+    are used as they are. Otherwise the plugin's Tank Height setting is used
+    with Air, as it always has been.
+
+    Returns (distance_mm, water_mm, water_pct, tank_mm), or None when there is
+    nothing usable. Any value may be None or a string from the upload.
+    """
+    def _num(v):
+        try:
+            return float(v)
+        except (TypeError, ValueError):
+            return None
+
+    air, depth, total = _num(air_mm), _num(depth_mm), _num(total_mm)
+    if total is not None and total > 0 and depth is None and air is not None:
+        depth = max(0.0, total - air)
+    if total is not None and total > 0 and depth is not None:
+        tank  = total
+        water = max(0.0, min(tank, depth))
+        dist  = air if air is not None else max(0.0, tank - depth)
+        pct   = water / tank * 100.0
+        return dist, water, pct, tank
+
+    tank = _num(configured_height_mm)
+    if tank is None:
+        return None
+    if air is None:
+        if depth is None:
+            return None
+        air = max(0.0, tank - depth)
+    water = max(0.0, tank - air)
+    return air, water, lds_percent(air, tank), tank
 
 
 def battery_to_percent(raw_value, field_name=""):
@@ -543,7 +666,8 @@ def battery_to_percent(raw_value, field_name=""):
       * Binary flag (0 = OK -> 100%, 1 = Low -> 0%): the WH65/WH26/WH25/WH40
         family single-bit fields.
       * Voltage in volts: single-cell soil/leaf probes span ~1.2-1.6V; the
-        WS80/WS90/WH68 array sensors span ~2.3-3.3V (matched by name).
+        WS80/WS90/WS85/WH68 array sensors and the LDS01's eight-AA pack span
+        ~2.3-3.3V (matched by name).
 
     `field_name` is the raw Ecowitt key so the encoding can be chosen; it
     defaults to "" (legacy binary-or-single-cell-voltage guess).  Returns a
@@ -570,7 +694,7 @@ def battery_to_percent(raw_value, field_name=""):
     if v <= 1.0:
         return 100 if v == 0 else 0
 
-    # Single-cell voltage (soil/leaf/lds): 1.2V dead, 1.6V full.
+    # Single-cell voltage (soil/leaf): 1.2V dead, 1.6V full.
     pct = (v - 1.2) / 0.4 * 100.0
     return max(0, min(100, int(round(pct))))
 
@@ -1341,8 +1465,10 @@ class Plugin(indigo.PluginBase):
             if 'windchillf' in data:
                 states.append({'key': 'windChill', 'value': convert_temperature(data['windchillf'], self.temperature_unit, self.decimal_places)})
 
-            # Battery — covers WS80, WS90, WS85, WS68 variants
-            for batt_key in ('wh80batt', 'ws90batt', 'ws85batt', 'wh68batt'):
+            # Battery — covers WS80, WS90, WS85, WS68 variants. The WS90 and
+            # WS85 send wh90batt / wh85batt; ws90batt / ws85batt are the names
+            # read before 2.7.1, kept in case some firmware uses them.
+            for batt_key in WIND_BATTERY_FIELDS:
                 if batt_key in data:
                     batt_level = data[batt_key]  # binary 0/1, 0-5 level, or voltage — decoded by name
                     batt_pct   = battery_to_percent(batt_level, batt_key)
@@ -1500,9 +1626,13 @@ class Plugin(indigo.PluginBase):
 
                 if m_key not in data:
                     continue
-                # A WH52 sends the same soilmoisture field as a WH51, plus EC.
-                # Its channel belongs to update_wh52_devices alone; making an
-                # ordinary Soil Sensor for it as well gave every WH52 two devices.
+                # On the names read before 2.7.1 a WH52 sends the same
+                # soilmoisture field as a WH51, plus soilec. That channel belongs
+                # to update_wh52_devices alone; making an ordinary Soil Sensor
+                # for it as well gave every WH52 two devices. A WH52 on the
+                # current names (soil_ec{n}, soil_ec_hum{n}) sends no
+                # soilmoisture{n}, so a WH51 on the same channel number is a
+                # different sensor and keeps its own device.
                 if f"soilec{sensor}" in data:
                     continue
 
@@ -1540,11 +1670,11 @@ class Plugin(indigo.PluginBase):
         """WH41 / WH43 / WH45 PM2.5 air quality sensors (up to 4 channels)."""
         try:
             for sensor in range(1, 5):
-                pm_key     = f"pm25_{sensor}"
-                pm_avg_key = f"pm25_24h_{sensor}"
-                batt_key   = f"pm25batt{sensor}"
+                pm_key, pm_value   = channel_field(data, PM25_FIELDS, sensor)
+                _, pm_avg_value    = channel_field(data, PM25_AVG_FIELDS, sensor)
+                batt_key           = f"pm25batt{sensor}"
 
-                if pm_key not in data:
+                if pm_key is None:
                     continue
 
                 try:
@@ -1554,12 +1684,12 @@ class Plugin(indigo.PluginBase):
 
                     states = [
                         {'key': 'sensorNumber', 'value': str(sensor)},
-                        {'key': 'pm25',         'value': str(data[pm_key])},
+                        {'key': 'pm25',         'value': str(pm_value)},
                         {'key': 'pm25Unit',     'value': 'ug/m3'}
                     ]
 
-                    if pm_avg_key in data:
-                        states.append({'key': 'pm25_24h', 'value': str(data[pm_avg_key])})
+                    if pm_avg_value is not None:
+                        states.append({'key': 'pm25_24h', 'value': str(pm_avg_value)})
 
                     if batt_key in data:
                         batt_level = data[batt_key]  # binary 0/1, 0-5 level, or voltage — decoded by name
@@ -1587,11 +1717,22 @@ class Plugin(indigo.PluginBase):
                     states = []
                     if 'pm25_co2' in data:
                         states.append({'key': 'pm25', 'value': str(data['pm25_co2'])})
+                    # 2.7.1: the WH45's own 24-hour average and battery were
+                    # never read. co2_batt is a 0-5 level (6 = mains powered,
+                    # which reads as full).
+                    if 'pm25_24h_co2' in data:
+                        states.append({'key': 'pm25_24h', 'value': str(data['pm25_24h_co2'])})
                     if 'pm10_co2' in data:
                         states.append({'key': 'pm10', 'value': str(data['pm10_co2'])})
                     if 'co2' in data:
                         states.append({'key': 'co2',     'value': str(data['co2'])})
                         states.append({'key': 'co2Unit', 'value': 'ppm'})
+                    if states and dev and 'co2_batt' in data:
+                        batt_pct = battery_to_percent(data['co2_batt'], 'co2_batt')
+                        is_low   = batt_pct <= self.battery_threshold
+                        states.append({'key': 'battery',    'value': batt_pct})
+                        states.append({'key': 'batteryLow', 'value': is_low})
+                        self.check_battery_alert(dev, "WH45 air quality sensor", is_low)
                     if states and dev:
                         states.append({'key': 'lastUpdate',   'value': datetime.now().strftime('%Y-%m-%d %H:%M:%S')})
                         states.append({'key': 'deviceOnline', 'value': True})
@@ -1645,10 +1786,10 @@ class Plugin(indigo.PluginBase):
         """WH55 water leak sensors (up to 4 channels)."""
         try:
             for sensor in range(1, 5):
-                leak_key = f"leak{sensor}"
+                leak_key, leak_raw = channel_field(data, LEAK_FIELDS, sensor)
                 batt_key = f"leakbatt{sensor}"
 
-                if leak_key not in data:
+                if leak_key is None:
                     continue
 
                 try:
@@ -1656,7 +1797,7 @@ class Plugin(indigo.PluginBase):
                     if not dev:
                         continue
 
-                    leak_value  = str(data[leak_key])
+                    leak_value  = str(leak_raw).strip()
                     leak_status = "Leak Detected" if leak_value == "1" else "No Leak"
 
                     states = [
@@ -1689,55 +1830,72 @@ class Plugin(indigo.PluginBase):
 
     def update_lds_device(self, data):
         """
-        LDS01 / LDS04 (WH54) laser distance sensor for water level monitoring.
-        Converts raw distance (mm from sensor to surface) into water level using
-        configured tank height.
+        LDS01 / LDS04 (WH54) laser distance sensors for water level, channels 1-4.
+
+        Current gateways send air_ch{n} (sensor to surface), depth_ch{n} and
+        thi_ch{n} (Total Height set in the Ecowitt app) and ldsbatt{n}. The
+        names read before 2.7.1 (ldsdistance / distance / lds_distance and
+        ldsbatt, with no channel) are still read for channel 1. Channel 1 keeps
+        the original "Water Level Sensor" device; channels 2-4 get their own.
         """
-        try:
-            dist_mm = None
-            for field in ('ldsdistance', 'distance', 'lds_distance'):
-                if field in data:
-                    dist_mm = float(data[field])
-                    break
+        for channel in range(1, LDS_CHANNELS + 1):
+            try:
+                self._update_lds_channel(data, channel)
+            except Exception as e:
+                log(f"Error updating LDS water level sensor {channel}: {e}", "ERROR")
 
-            if dist_mm is None:
-                return  # No LDS data in this payload
+    def _update_lds_channel(self, data, channel):
+        _, air   = channel_field(data, ("air_ch{n}",), channel)
+        _, depth = channel_field(data, ("depth_ch{n}",), channel)
+        _, total = channel_field(data, ("thi_ch{n}",), channel)
+        batt_key, batt_raw = channel_field(data, ("ldsbatt{n}",), channel)
 
+        if channel == 1 and air is None and depth is None:
+            _, air = first_field(data, LDS_LEGACY_DIST_FIELDS)
+            if batt_key is None:
+                batt_key, batt_raw = first_field(data, ("ldsbatt",))
+
+        if air is None and depth is None:
+            return  # No reading for this channel in this upload
+
+        reading = lds_reading(air, depth, total, self.lds_tank_height)
+        if reading is None:
+            return
+        dist_mm, water_mm, water_pct, tank_h = reading
+
+        if channel == 1:
             dev = self.get_or_create_device("Water Level Sensor", DEVICE_TYPE_LDS, "lds")
-            if not dev:
-                return
+        else:
+            dev = self.get_or_create_device(f"Water Level Sensor {channel}", DEVICE_TYPE_LDS,
+                                            f"lds_{channel}")
+        if not dev:
+            return
 
-            tank_h    = float(self.lds_tank_height)
-            water_mm  = max(0.0, tank_h - dist_mm)
-            water_pct = lds_percent(dist_mm, tank_h)
+        states = [
+            {'key': 'distanceMm',    'value': str(round(dist_mm, 1))},
+            {'key': 'waterLevelMm',  'value': str(round(water_mm, 1))},
+            {'key': 'waterLevelPct', 'value': str(round(water_pct, 1))},
+            {'key': 'tankHeightMm',  'value': str(int(tank_h))},
+            {'key': 'lastUpdate',    'value': datetime.now().strftime('%Y-%m-%d %H:%M:%S')},
+            {'key': 'deviceOnline',  'value': True}
+        ]
 
-            states = [
-                {'key': 'distanceMm',    'value': str(round(dist_mm, 1))},
-                {'key': 'waterLevelMm',  'value': str(round(water_mm, 1))},
-                {'key': 'waterLevelPct', 'value': str(round(water_pct, 1))},
-                {'key': 'tankHeightMm',  'value': str(int(tank_h))},
-                {'key': 'lastUpdate',    'value': datetime.now().strftime('%Y-%m-%d %H:%M:%S')},
-                {'key': 'deviceOnline',  'value': True}
-            ]
+        if batt_key is not None:
+            # A voltage (about 3.2 V fresh); battery_to_percent does its own
+            # guarded float() and picks the eight-AA span from the name.
+            batt_pct = battery_to_percent(batt_raw, batt_key)
+            is_low   = batt_pct <= self.battery_threshold
+            states.append({'key': 'battery',    'value': batt_pct})
+            states.append({'key': 'batteryLow', 'value': is_low})
+            label = "water level sensor" if channel == 1 else f"water level sensor {channel}"
+            self.check_battery_alert(dev, label, is_low)
 
-            if 'ldsbatt' in data:
-                # ldsbatt is a voltage (e.g. 1.5); battery_to_percent does its own
-                # guarded float() — int("1.5") would raise ValueError and abort the update.
-                batt_pct   = battery_to_percent(data['ldsbatt'], 'ldsbatt')
-                is_low     = batt_pct <= self.battery_threshold
-                states.append({'key': 'battery', 'value': batt_pct})
-                states.append({'key': 'batteryLow',   'value': is_low})
-                self.check_battery_alert(dev, "water level sensor", is_low)
+        dev.updateStatesOnServer(states)
+        self.last_update_time[dev.id] = datetime.now()
+        self.stale_warned[dev.id]     = False
 
-            dev.updateStatesOnServer(states)
-            self.last_update_time[dev.id] = datetime.now()
-            self.stale_warned[dev.id]     = False
-
-            if self.log_device_updates:
-                log(f"Updated {dev.name}: {water_pct:.1f}% full ({water_mm:.0f}mm of {tank_h:.0f}mm)")
-
-        except Exception as e:
-            log(f"Error updating LDS water level device: {e}", "ERROR")
+        if self.log_device_updates:
+            log(f"Updated {dev.name}: {water_pct:.1f}% full ({water_mm:.0f}mm of {tank_h:.0f}mm)")
 
 
     def update_wh46_device(self, data):
@@ -1757,11 +1915,17 @@ class Plugin(indigo.PluginBase):
                 ('pm25_co2', 'pm25'),
                 ('pm4_co2',  'pm4'),
                 ('pm10_co2', 'pm10'),
-                ('co2in',    'co2'),
                 ('humi_co2', 'humidity'),
             ):
                 if field in data:
                     states.append({'key': state_key, 'value': str(data[field])})
+
+            # The WH45/WH46 CO2 reading is "co2". "co2in" is the display
+            # console's own CO2 sensor, which is all this read before 2.7.1;
+            # it stays as the fallback so nothing that showed a figure stops.
+            _, co2_value = first_field(data, WH46_CO2_FIELDS)
+            if co2_value is not None:
+                states.append({'key': 'co2', 'value': str(co2_value)})
 
             # tf_co2 is in degF like every other Ecowitt temperature field, so it
             # follows the Temperature Units setting like the other devices do.
@@ -1783,39 +1947,46 @@ class Plugin(indigo.PluginBase):
     def update_wh52_devices(self, data):
         """
         WH52 soil moisture + temperature + EC sensors (up to 16 channels).
-        Identified by presence of soilec fields (WH51 does not send EC).
+        Identified by an EC field (WH51 does not send EC): soil_ec{n} on current
+        gateways, soilec{n} on the names read before 2.7.1. The other readings
+        come from the same set of names as the EC (see WH52_FIELD_SETS).
         """
         try:
             for sensor in range(1, 17):
-                ec_key = f"soilec{sensor}"
-                if ec_key not in data:
+                names = None
+                for field_set in WH52_FIELD_SETS:
+                    if channel_field(data, (field_set["ec"],), sensor)[0] is not None:
+                        names = field_set
+                        break
+                if names is None:
                     continue  # WH52 sends EC; WH51 does not
 
                 try:
-                    m_key    = f"soilmoisture{sensor}"
-                    t_key    = f"soiltemp{sensor}f"
-                    batt_key = f"soilbatt{sensor}"
+                    _, ec_value       = channel_field(data, (names["ec"],), sensor)
+                    _, moisture_value = channel_field(data, (names["moisture"],), sensor)
+                    _, temp_f_value   = channel_field(data, (names["temp_f"],), sensor)
+                    batt_key, batt_raw = channel_field(data, (names["batt"],), sensor)
                     dev   = self.get_or_create_device(f"Soil Sensor {sensor} (WH52)", DEVICE_TYPE_WH52, f"wh52_{sensor}")
                     if not dev:
                         continue
 
                     states = [{'key': 'sensorNumber', 'value': str(sensor)}]
 
-                    if m_key in data:
-                        states.append({'key': 'moisture',     'value': str(data[m_key])})
+                    if moisture_value is not None:
+                        states.append({'key': 'moisture',     'value': str(moisture_value)})
                         states.append({'key': 'moistureUnit', 'value': '%'})
 
-                    if t_key in data:
-                        states.append({'key': 'temperature',     'value': convert_temperature(data[t_key], self.temperature_unit, self.decimal_places)})
+                    if temp_f_value is not None:
+                        states.append({'key': 'temperature',     'value': convert_temperature(temp_f_value, self.temperature_unit, self.decimal_places)})
                         states.append({'key': 'temperatureUnit', 'value': get_unit_suffix('temperature', self.temperature_unit)})
 
-                    states.append({'key': 'ec',          'value': str(data[ec_key])})
+                    states.append({'key': 'ec',          'value': str(ec_value)})
                     states.append({'key': 'ecUnit',      'value': 'uS/cm'})
 
                     # The battery used to reach only the duplicate Soil Sensor
                     # device update_soil_devices made for this channel.
-                    if batt_key in data:
-                        states.append({'key': 'battery', 'value': battery_to_percent(data[batt_key], batt_key)})
+                    if batt_key is not None:
+                        states.append({'key': 'battery', 'value': battery_to_percent(batt_raw, batt_key)})
 
                     states.append({'key': 'lastUpdate',  'value': datetime.now().strftime('%Y-%m-%d %H:%M:%S')})
                     states.append({'key': 'deviceOnline','value': True})
@@ -2081,6 +2252,12 @@ class Plugin(indigo.PluginBase):
                 folder       = folder_id
             )
             self.device_list[device_id] = new_dev.id
+            if device_type in UNPROVEN_DEVICE_TYPES:
+                log(f"'{full_name}' is built from Ecowitt's documents and other people's "
+                    f"recorded uploads, and has not yet been tested with this sensor. If a "
+                    f"reading is missing or looks wrong, please report it on the Highsteads "
+                    f"Ecowitt GitHub page with one upload from the log (tick Enable Debug "
+                    f"Logging in the plugin's settings to see it).")
             return new_dev
 
         except Exception as e:

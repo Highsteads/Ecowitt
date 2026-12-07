@@ -69,7 +69,7 @@ The device list shows the wind speed.
 | **Wind Direction (degrees)** | Where the wind is coming from, from 0 to 360. |
 | **Wind Direction Cardinal** | The same as a compass point, such as `NE` or `WSW`. |
 | **Wind Chill** | The station's own wind chill figure, filled in only if the station sends one. The Outdoor Sensor's **Feels Like** always includes a wind chill the plugin works out. |
-| **Battery %** and **Battery Low** | If the wind sensor reports its battery. |
+| **Battery %** and **Battery Low** | If the wind sensor reports its battery. The WS90 and WS85 battery readings are built from the documents, not yet proven. |
 
 ## Ecowitt Rain Sensor
 
@@ -115,7 +115,9 @@ One device for each soil moisture sensor, such as the WH51. The device list show
 
 ## Ecowitt Soil Sensor 1 to 16 (WH52)
 
-One device for each WH52 soil sensor, which also measures the soil's temperature and how well it conducts electricity. The device list shows the moisture.
+One device for each WH52 soil sensor, which also measures the soil's temperature and how well it conducts electricity. The device list shows the moisture. A WH51 set to the same channel number keeps its own **Ecowitt Soil Sensor**.
+
+**Built from the documents, not yet proven.** I have no WH52 here, so this device was built from Ecowitt's documents and from uploads other people have recorded. If a reading is missing or looks wrong, please tell me on the [GitHub page](https://github.com/Highsteads/Ecowitt/issues) and include one upload from the log, which you can see by ticking **Enable Debug Logging** in the settings.
 
 | Shown as | What it means |
 |---|---|
@@ -129,6 +131,8 @@ One device for each WH52 soil sensor, which also measures the soil's temperature
 
 One device for each particle sensor, such as the WH41 or WH43. The device list shows the PM2.5 reading.
 
+**Built from the documents, not yet proven.** I have no particle sensor here, so this device was built from Ecowitt's documents and from uploads other people have recorded. If a reading is missing or looks wrong, please tell me on the [GitHub page](https://github.com/Highsteads/Ecowitt/issues) and include one upload from the log, which you can see by ticking **Enable Debug Logging** in the settings.
+
 | Shown as | What it means |
 |---|---|
 | **Sensor Number** | The channel the sensor is set to. |
@@ -138,16 +142,20 @@ One device for each particle sensor, such as the WH41 or WH43. The device list s
 
 ## Ecowitt WH45 Air Quality
 
-The WH45 air quality monitor uses the same kind of device as the PM2.5 sensors, and fills in **PM2.5 (ug/m3)**, **PM10 (ug/m3)** — slightly larger dust — and **CO2 (ppm)**, the carbon dioxide level in parts per million.
+The WH45 air quality monitor uses the same kind of device as the PM2.5 sensors, and fills in **PM2.5 (ug/m3)** with its **PM2.5 24h Average**, **PM10 (ug/m3)** — slightly larger dust — **CO2 (ppm)**, the carbon dioxide level in parts per million, and **Battery %** with **Battery Low**. A WH45 running from its USB lead shows its battery as 100%.
+
+**Built from the documents, not yet proven.** I have no WH45 here, so this device was built from Ecowitt's documents and from uploads other people have recorded. If a reading is missing or looks wrong, please tell me on the [GitHub page](https://github.com/Highsteads/Ecowitt/issues) and include one upload from the log, which you can see by ticking **Enable Debug Logging** in the settings.
 
 ## Ecowitt WH46 Air Quality
 
 The WH46 air quality monitor. The device list shows the carbon dioxide level.
 
+**Built from the documents, not yet proven.** I have no WH46 here, so this device was built from Ecowitt's documents and from uploads other people have recorded. If a reading is missing or looks wrong, please tell me on the [GitHub page](https://github.com/Highsteads/Ecowitt/issues) and include one upload from the log, which you can see by ticking **Enable Debug Logging** in the settings.
+
 | Shown as | What it means |
 |---|---|
 | **PM1**, **PM2.5**, **PM4** and **PM10 (ug/m3)** | Dust and smoke in the air, by particle size. |
-| **CO2 (ppm)** | The carbon dioxide level, in parts per million. |
+| **CO2 (ppm)** | The carbon dioxide level, in parts per million, from the WH46 itself. Only if the upload has no WH46 reading does it show the display console's own carbon dioxide sensor, as it did before version 2.7.1. |
 | **Temperature** | The temperature at the monitor, in the units you chose, with **Temperature Unit** beside it. |
 | **Humidity %** | The humidity at the monitor. |
 
@@ -166,6 +174,8 @@ The WH57 lightning detector. The device list shows the strike count.
 
 One device for each water leak sensor, such as the WH55. The device list shows **No Leak** or **Leak Detected**.
 
+**Built from the documents, not yet proven.** I have no leak sensor here, so this device was built from Ecowitt's documents and from uploads other people have recorded. If a reading is missing or looks wrong, please tell me on the [GitHub page](https://github.com/Highsteads/Ecowitt/issues) and include one upload from the log, which you can see by ticking **Enable Debug Logging** in the settings.
+
 | Shown as | What it means |
 |---|---|
 | **Sensor Number** | The channel the sensor is set to. |
@@ -173,16 +183,20 @@ One device for each water leak sensor, such as the WH55. The device list shows *
 | **Leak Detected** | True when the sensor is wet, which is the one to use in a trigger. |
 | **Battery %** and **Battery Low** | See [Batteries](#batteries). |
 
-## Ecowitt Water Level Sensor
+## Ecowitt Water Level Sensor 1 to 4
 
-For the LDS01 or LDS04 laser sensor that measures the water in a tank. It only appears once you tick **Enable LDS Water Level** in the plugin's settings. The device list shows how full the tank is.
+For the LDS01 or LDS04 laser sensor that measures the water in a tank, up to four of them. They only appear once you tick **Enable LDS Water Level** in the plugin's settings. The sensor on channel 1 is called **Ecowitt Water Level Sensor**, as it always has been, and the others **Ecowitt Water Level Sensor 2** to **4**. The device list shows how full the tank is.
+
+If you have set the **Total Height** for a sensor in the Ecowitt app, the gateway sends the depth it works out from it, and the plugin uses the gateway's figures for that sensor. If you have not, the plugin works the depth out from **Tank Height** in its own settings.
+
+**Built from the documents, not yet proven.** I have no water level sensor here, so this device was built from Ecowitt's documents and from uploads other people have recorded. If a reading is missing or looks wrong, please tell me on the [GitHub page](https://github.com/Highsteads/Ecowitt/issues) and include one upload from the log, which you can see by ticking **Enable Debug Logging** in the settings.
 
 | Shown as | What it means |
 |---|---|
 | **Distance to Surface (mm)** | How far the sensor is from the water, in millimetres. |
-| **Water Level (mm)** | How deep the water is, worked out from **Tank Height** in the settings. |
+| **Water Level (mm)** | How deep the water is. |
 | **Water Level (%)** | How full the tank is. |
-| **Tank Height (mm)** | The tank height the plugin is using. |
+| **Tank Height (mm)** | The tank height in use: the Total Height from the Ecowitt app, or **Tank Height** from the settings. |
 | **Battery %** and **Battery Low** | See [Batteries](#batteries). |
 
 ## Ecowitt WN38 WBGT Sensor

@@ -7,6 +7,19 @@ nav_order: 9
 
 The newest version is at the top.
 
+## 2.7.1 — 7 December 2026
+
+The plugin now reads the readings under the names Ecowitt gateways really send. Several sensors were looked for under names that no gateway I could find uses, so their devices never appeared or had readings missing. The names the plugin read before are still read, so nothing that works today stops.
+
+- **PM2.5 sensors** (WH41, WH43) appear, with their 24-hour average.
+- **Leak sensors** (WH55) appear.
+- **WH52 soil sensors** appear with their moisture, temperature, conductivity and battery. A WH51 on the same channel number keeps its own device.
+- **Water level sensors** (LDS01) appear, up to four of them. Where you have set the Total Height in the Ecowitt app, the plugin uses the gateway's own depth and height. The battery percentage now follows the sensor's pack of eight AA cells, so a flat pack shows as low instead of full.
+- The **WH46** shows its own carbon dioxide reading rather than the display console's. The **WH45** gains its 24-hour PM2.5 average and its battery.
+- The **WS90** and **WS85** batteries show on the Wind Sensor.
+
+I have none of these sensors, so all of this is built from Ecowitt's documents and uploads other people have recorded, not yet proven. When the plugin makes one of these devices for the first time, the log asks you to tell me how it went.
+
 ## 2.7.0 — 3 December 2026
 
 The **Ecowitt Solar/UV Sensor** has a new reading, **Light Level (lux)**. The gateway measures light in lux and reports it as solar radiation by dividing by 126.7, so the plugin multiplies back to give the lux the sensor saw. Anything that wants a light level in lux, such as another plugin's light sensor setting or a trigger, can now use your weather station. Existing devices pick it up at the next upload, with no need to recreate them.

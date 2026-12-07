@@ -58,7 +58,7 @@ Open these with **Plugins → Ecowitt Weather Station → Configure**. They appl
 | Setting | What it does |
 |---|---|
 | **Enable LDS Water Level** | Tick this if you have an LDS01 or LDS04 laser sensor measuring the water in a tank. Unticked to start with. |
-| **Tank Height (mm)** | The inside height of the tank in millimetres, 1000 to start with. The plugin uses it to turn the sensor's distance to the water into a depth and a percentage. It must be more than 0. |
+| **Tank Height (mm)** | The inside height of the tank in millimetres, 1000 to start with. The plugin uses it to turn the sensor's distance to the water into a depth and a percentage. It must be more than 0. A sensor with its **Total Height** set in the Ecowitt app uses that instead, and this setting covers every sensor that has not. |
 
 ### Logging and Debug
 
