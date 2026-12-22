@@ -2,7 +2,7 @@
 
 **Bring your Ecowitt weather station's readings into Indigo, straight over your home network.**
 
-**Version:** 2.7.1 | **Author:** CliveS & Claude | **Needs:** Indigo 2023.2 or later
+**Version:** 2.7.2 | **Author:** CliveS & Claude | **Needs:** Indigo 2023.2 or later
 
 **[Read the full guide](https://highsteads.github.io/Ecowitt/)** — setting up, what everything means, and what to do when something goes wrong.
 
@@ -55,6 +55,8 @@ I use it with an Ecowitt HP2561 station, so "Proven here" means seen working on 
 The [full guide](https://highsteads.github.io/Ecowitt/) goes through each step, explains every setting, and covers what to do if something does not work.
 
 ## What's new
+
+**v2.7.2** — If your rain units are inches, rain figures now keep three decimals, so light rain shows instead of reading dry. Millimetres are unchanged. Readings already recorded cannot be improved.
 
 **v2.7.1** — The plugin reads the names Ecowitt gateways really send for PM2.5, leak, WH52 soil and LDS01 water level sensors, so their devices now appear. It also handles up to four water level sensors, and shows the WH46's own carbon dioxide reading, the WH45's 24-hour average and battery, and the WS90 and WS85 batteries. The Wind and Rain devices now show the outdoor array's battery, which they share with the Outdoor Sensor, instead of 0. The old names are still read. Each sensor is now marked proven here or built from the documents, and every new sensor in the list above is built from the documents, not yet proven.
 

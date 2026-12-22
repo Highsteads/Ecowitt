@@ -7,6 +7,10 @@ nav_order: 9
 
 The newest version is at the top.
 
+## 2.7.2 — 22 December 2026
+
+If your rain units are inches, rain figures now keep three decimals, so light rain shows instead of reading dry. Millimetres are unchanged. Readings already recorded cannot be improved.
+
 ## 2.7.1 — 7 December 2026
 
 The plugin now reads the readings under the names Ecowitt gateways really send. Several sensors were looked for under names that no gateway I could find uses, so their devices never appeared or had readings missing. The names the plugin read before are still read, so nothing that works today stops.
