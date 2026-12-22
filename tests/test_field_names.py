@@ -719,5 +719,12 @@ class TestDispatchFromAFullUpload(unittest.TestCase):
         self.assertEqual(errors, [])
 
 
+class RainPrecisionWordsTest(unittest.TestCase):
+    def test_dialog_says_rain_in_inches_always_keeps_three_decimals(self):
+        root = ET.parse(os.path.join(BUNDLE, "PluginConfig.xml")).getroot()
+        words = root.find(".//Field[@id='decimalPlaces']/Description").text
+        self.assertIn("Rain in inches always keeps three decimals", words)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -90,7 +90,7 @@
             <Option value="1">1 (e.g. 18.5)</Option>
             <Option value="2">2 (e.g. 18.52)</Option>
         </List>
-        <Description>Decimal precision for temperature, wind, pressure, rain values.</Description>
+        <Description>Temperature, wind, pressure and rain. Rain in inches always keeps three decimals.</Description>
     </Field>
 
     <Field id="unitsSep" type="separator"/>
