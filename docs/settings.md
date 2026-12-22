@@ -26,7 +26,7 @@ Open these with **Plugins → Ecowitt Weather Station → Configure**. They appl
 | **Pressure Units** | Inches of mercury, hectopascals, millibars or millimetres of mercury. Hectopascals to start with. |
 | **Rain Units** | Inches or millimetres. Millimetres to start with. |
 | **Distance Units** | Kilometres or miles, for how far away lightning struck. Kilometres to start with. |
-| **Decimal Places** | 0, 1 or 2 decimal places for temperature, wind, pressure, rain, lightning distance and solar radiation. 1 to start with. |
+| **Decimal Places** | 0, 1 or 2 decimal places for temperature, wind, pressure, rain, lightning distance and solar radiation. 1 to start with. Rain kept in inches always has at least three, because a tenth of an inch is about 2.5 mm. |
 
 ### Device Settings
 

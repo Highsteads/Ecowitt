@@ -379,11 +379,15 @@ def convert_pressure(inhg, target_unit="hPa", decimal_places=1):
 
 
 def convert_rain(inches, target_unit="mm", decimal_places=1):
-    """Convert inches to mm or leave as inches, return as string."""
+    """Convert inches to mm or leave as inches, return as string.
+
+    Inches keep at least three decimals: a tenth of an inch is 2.54 mm, so
+    light rain would read as none.
+    """
     try:
         rain_in = float(inches)
         if target_unit == "in":
-            return round_value(rain_in, decimal_places)
+            return round_value(rain_in, max(decimal_places, 3))
         return round_value(rain_in * 25.4, decimal_places)
     except Exception:
         return "0.0"

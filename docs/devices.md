@@ -87,6 +87,8 @@ The device list shows today's rain.
 
 **Proven here** with the WH65 outdoor array's gauge. A separate WH40 gauge is built from the documents, not yet proven, and the first time the plugin makes a Rain Sensor fed by one it logs a line asking for a report.
 
+With **Rain Units** set to inches, rain figures keep three decimals, so that light rain still shows.
+
 | Shown as | What it means |
 |---|---|
 | **Rain Rate** | How hard it is raining now, per hour. **Rain Rate Unit** says which, such as mm/hr. |

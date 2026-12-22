@@ -569,6 +569,18 @@ class TestArrayBattery(unittest.TestCase):
         self.assertEqual(len(self.sent), 1)
         self.assertIn("Outdoor", self.sent[0])
 
+    def test_every_rain_state_kept_in_inches_has_three_decimals(self):
+        p = self._plugin()
+        p.rain_unit = "in"
+        fields = ("rainratein", "eventrainin", "hourlyrainin", "dailyrainin",
+                  "weeklyrainin", "monthlyrainin", "yearlyrainin", "totalrainin")
+        p.update_rain_device({f: "0.012" for f in fields})
+        dev = created_of("ecowittRain")[0]
+        for key in ("rainRate", "rainEvent", "rainHourly", "rainDaily",
+                    "rainWeekly", "rainMonthly", "rainYearly", "rainTotal"):
+            with self.subTest(key=key):
+                self.assertEqual(dev.states[key], "0.012")
+
     def test_a_wh40_gauge_keeps_its_own_battery_and_alert(self):
         p = self._plugin()
         p.update_rain_device({"rainratein": "0.0", "wh40batt": "1", "wh65batt": "0"})

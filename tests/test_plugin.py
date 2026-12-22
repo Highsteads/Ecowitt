@@ -113,6 +113,21 @@ class TestConvertRain:
     def test_bad_input_returns_zero(self):
         assert plugin.convert_rain(None, "mm") == "0.0"
 
+    @pytest.mark.parametrize("sent, places, shown", [
+        ("0.012", 1, "0.012"),
+        ("0.304", 0, "0.304"),
+        ("0.035", 2, "0.035"),
+        ("0.0004", 4, "0.0004"),
+    ])
+    def test_rain_in_inches_keeps_at_least_three_decimals(self, sent, places, shown):
+        # A tenth of an inch is 2.54 mm, so light rain read as none.
+        assert plugin.convert_rain(sent, "in", places) == shown
+
+    def test_rain_in_mm_keeps_the_chosen_decimals(self):
+        assert plugin.convert_rain("0.012", "mm", 1) == "0.3"
+        assert plugin.convert_rain("0.012", "mm", 2) == "0.3"
+        assert plugin.convert_rain("0.304", "mm", 0) == "8.0"
+
 
 class TestConvertDistance:
     def test_miles(self):
