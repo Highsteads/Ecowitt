@@ -2,7 +2,7 @@
 
 **Bring your Ecowitt weather station's readings into Indigo, straight over your home network.**
 
-**Version:** 2.7.2 | **Author:** CliveS & Claude | **Needs:** Indigo 2023.2 or later
+**Version:** 2.7.3 | **Author:** CliveS & Claude | **Needs:** Indigo 2023.2 or later
 
 **[Read the full guide](https://highsteads.github.io/Ecowitt/)** — setting up, what everything means, and what to do when something goes wrong.
 
@@ -55,6 +55,8 @@ I use it with an Ecowitt HP2561 station, so "Proven here" means seen working on 
 The [full guide](https://highsteads.github.io/Ecowitt/) goes through each step, explains every setting, and covers what to do if something does not work.
 
 ## What's new
+
+**v2.7.3** — **Refresh All Devices** no longer makes an offline gateway or sensor look live, and a garbled reading from a leak sensor can no longer clear a leak.
 
 **v2.7.2** — If your rain units are inches, rain figures now keep three decimals, so light rain shows instead of reading dry. Millimetres are unchanged. Readings already recorded cannot be improved.
 

@@ -7,6 +7,11 @@ nav_order: 9
 
 The newest version is at the top.
 
+## 2.7.3 — 28 December 2026
+
+- **Refresh All Devices keeps the real times.** It wrote the last upload to Indigo again as if it had just arrived, so a gateway that had been silent for an hour looked live. Now each device keeps the time it was really last heard from, and a refresh can no longer put old readings over an upload that arrives at the same moment.
+- **Only a definite dry reading clears a leak.** Anything a leak sensor sent that was not a plain "wet" was taken as dry, garbled data too. Now a leak is set by 1 and cleared by 0, and anything else keeps the last reading and says so in the log. This has been tested with made-up data, not on a real leak sensor.
+
 ## 2.7.2 — 22 December 2026
 
 If your rain units are inches, rain figures now keep three decimals, so light rain shows instead of reading dry. Millimetres are unchanged. Readings already recorded cannot be improved.

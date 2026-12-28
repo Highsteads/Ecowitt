@@ -7,8 +7,8 @@
 #              Aercus Instruments, Bresser and other brands using the same protocol.
 #              Tested with: Ecowitt HP2561 (7-in-1 Wi-Fi Solar Weather Station)
 # Author:      CliveS & Claude Fable 5.1; Claude Opus 5.5 (2.5.6, 2.5.7, 2.6.0, 2.7.0, 2.7.1); Claude Opus 5.6 (2.7.2)
-# Date:        22-12-2026
-# Version:     2.7.2
+# Date:        28-12-2026
+# Version:     2.7.3
 #
 # v2.7.1 (07-12-2026): read the upload field names gateways really send for
 #   PM2.5 (pm25_ch), leak (leak_ch), WH52 (soil_ec), LDS01 (air_ch/depth_ch/
@@ -195,6 +195,12 @@ UPDATE_FOLDER_ID = 0
 # stalled or oversized push can never wedge a handler thread or exhaust memory.
 HTTP_CLIENT_TIMEOUT    = 10
 HTTP_MAX_REQUEST_BYTES = 256 * 1024
+
+# One upload is processed at a time, and Refresh All Devices waits its turn, or
+# it could write an old reading over a newer one. Neither waits for ever: the
+# work inside the lock calls Indigo, which may itself be waiting on this plugin.
+UPLOAD_LOCK_WAIT       = 10     # seconds; then the upload goes ahead without it
+REFRESH_LOCK_WAIT      = 3      # seconds; then the refresh is not done
 
 # A gateway that gives up on one upload part-way through (connection reset,
 # broken pipe, read timeout) is not a fault: the next upload arrives about
@@ -901,10 +907,12 @@ class Plugin(indigo.PluginBase):
         self.server_socket      = None
         self.server_running     = False
         self.last_data          = {}         # Last full payload received
+        self.last_data_time     = None       # datetime last_data was received
         self.device_list        = {}         # device_key -> indigo device id
         self.last_update_time   = {}         # device id -> datetime
         self.stale_warned       = {}         # device id -> bool (one-shot warning)
         self.battery_alerted    = {}         # device id -> bool (one-shot Pushover)
+        self.leak_value_warned  = {}         # device id -> bool (one-shot warning)
         # When this plugin process started. A device that has sent nothing since
         # is measured from here by check_stale_devices, so a sensor that never
         # reports after a restart still turns offline once the timeout passes.
@@ -1147,9 +1155,65 @@ class Plugin(indigo.PluginBase):
 
 
     # --------------------------------------------------------------------------
+    # RECEIPT TIME
+    # --------------------------------------------------------------------------
+    # Refresh All Devices puts the last upload through the updaters again. No
+    # reading was received then, so the updaters ask here when their data came
+    # in. Held per thread: a real upload arriving on the HTTP thread while the
+    # menu item runs is still stamped with its own time.
+    _replay = threading.local()
+    _upload_lock = threading.RLock()
+
+    def _replaying(self):
+        return getattr(self._replay, "received", None) is not None
+
+    def _receipt_time(self):
+        """When the data now being processed was received."""
+        return getattr(self._replay, "received", None) or datetime.now()
+
+    def _receipt_is_fresh(self):
+        """True for a real upload; for a replayed one, while it is within the
+        stale timeout."""
+        if not self._replaying():
+            return True
+        return int((datetime.now() - self._receipt_time()).total_seconds()) <= self.stale_timeout
+
+    def _mark_received(self, dev):
+        """Record when this device was last heard from. A replayed upload that
+        is already stale does not re-arm the one-shot "no data" warning."""
+        self.last_update_time[dev.id] = self._receipt_time()
+        if self._receipt_is_fresh():
+            self.stale_warned[dev.id] = False
+
+    def _connection_status(self, age_s):
+        """Live (fresh) -> Stale (past the timeout) -> Offline (no data for 3x
+        the timeout, i.e. the feed has genuinely dropped)."""
+        if age_s > self.stale_timeout * 3:
+            return "Offline"
+        if age_s > self.stale_timeout:
+            return "Stale"
+        return "Live"
+
+
+    # --------------------------------------------------------------------------
     # WEATHER DATA PROCESSING — dispatch to per-sensor updaters
     # --------------------------------------------------------------------------
-    def process_weather_data(self, data):
+    def process_weather_data(self, data, received=None):
+        """received is given only when an upload is read again (Refresh All
+        Devices): the time it first came in."""
+        locked = self._upload_lock.acquire(timeout=UPLOAD_LOCK_WAIT)
+        if not locked:
+            # A real reading is never thrown away for the sake of the order.
+            log(f"The upload before this one has taken over {UPLOAD_LOCK_WAIT} seconds, "
+                f"so this one is being read alongside it", "WARNING")
+        try:
+            self._process_upload(data, received)
+        finally:
+            if locked:
+                self._upload_lock.release()
+
+    def _process_upload(self, data, received):
+        self._replay.received = received
         try:
             # PASSKEY routing: drop pushes from gateways other than the configured one
             if self.expected_passkey:
@@ -1160,7 +1224,9 @@ class Plugin(indigo.PluginBase):
                             f"(expected {self.expected_passkey})", "WARNING")
                     return
 
-            self.last_data = data
+            if received is None:
+                self.last_data      = data
+                self.last_data_time = datetime.now()
 
             if self.debug:
                 log(f"Processing: station={data.get('stationtype', '?')} model={data.get('model', '?')}")
@@ -1187,6 +1253,8 @@ class Plugin(indigo.PluginBase):
                 ("wn38",         True,                                          self.update_wn38_device),
             ]
             for name, condition, updater in updaters:
+                if received is not None and self.last_data_time != received:
+                    break        # a newer upload went past a refresh that had stalled
                 if not condition:
                     continue
                 try:
@@ -1196,6 +1264,8 @@ class Plugin(indigo.PluginBase):
 
         except Exception as e:
             log(f"Error processing weather data: {e}", "ERROR")
+        finally:
+            self._replay.received = None
 
 
     # --------------------------------------------------------------------------
@@ -1207,22 +1277,22 @@ class Plugin(indigo.PluginBase):
             if not dev:
                 return
 
-            now    = datetime.now()
+            received = self._receipt_time()
+            age_s    = int((datetime.now() - received).total_seconds())
             states = [
                 {'key': 'stationType',      'value': str(data.get('stationtype', 'Unknown'))},
                 {'key': 'model',            'value': str(data.get('model', 'Unknown'))},
                 {'key': 'frequency',        'value': str(data.get('freq', 'Unknown'))},
                 {'key': 'passkey',          'value': str(data.get('PASSKEY', 'Unknown'))},
-                {'key': 'lastUpdate',       'value': gateway_local_time(data.get('dateutc'), now.strftime('%Y-%m-%d %H:%M:%S'))},
+                {'key': 'lastUpdate',       'value': gateway_local_time(data.get('dateutc'), received.strftime('%Y-%m-%d %H:%M:%S'))},
                 {'key': 'runtime',          'value': str(data.get('runtime', '0'))},
                 {'key': 'interval',         'value': str(data.get('interval', 'Unknown'))},
-                {'key': 'deviceOnline',     'value': True},
-                {'key': 'connectionStatus', 'value': "Live"},
-                {'key': 'lastUpdateAgeSec', 'value': 0}
+                {'key': 'deviceOnline',     'value': self._receipt_is_fresh()},
+                {'key': 'connectionStatus', 'value': self._connection_status(age_s) if self._replaying() else "Live"},
+                {'key': 'lastUpdateAgeSec', 'value': age_s}
             ]
             dev.updateStatesOnServer(states)
-            self.last_update_time[dev.id] = now
-            self.stale_warned[dev.id]     = False
+            self._mark_received(dev)
 
             # Catch-all: import every other payload field as a dynamic state on
             # the Main Gateway, so the Custom States panel surfaces ALL Ecowitt
@@ -1471,12 +1541,11 @@ class Plugin(indigo.PluginBase):
                     self.check_battery_alert(dev, "outdoor sensor", is_low)
                     break
 
-            states.append({'key': 'lastUpdate',   'value': datetime.now().strftime('%Y-%m-%d %H:%M:%S')})
-            states.append({'key': 'deviceOnline', 'value': True})
+            states.append({'key': 'lastUpdate',   'value': self._receipt_time().strftime('%Y-%m-%d %H:%M:%S')})
+            states.append({'key': 'deviceOnline', 'value': self._receipt_is_fresh()})
 
             dev.updateStatesOnServer(states)
-            self.last_update_time[dev.id] = datetime.now()
-            self.stale_warned[dev.id]     = False
+            self._mark_received(dev)
 
             if self.log_device_updates:
                 log(f"Updated {dev.name} ({len(states)} states)")
@@ -1508,12 +1577,11 @@ class Plugin(indigo.PluginBase):
                 states.append({'key': 'pressureRelative',     'value': convert_pressure(data['baromrelin'], self.pressure_unit, self.decimal_places)})
                 states.append({'key': 'pressureRelativeUnit', 'value': get_unit_suffix('pressure', self.pressure_unit)})
 
-            states.append({'key': 'lastUpdate',   'value': datetime.now().strftime('%Y-%m-%d %H:%M:%S')})
-            states.append({'key': 'deviceOnline', 'value': True})
+            states.append({'key': 'lastUpdate',   'value': self._receipt_time().strftime('%Y-%m-%d %H:%M:%S')})
+            states.append({'key': 'deviceOnline', 'value': self._receipt_is_fresh()})
 
             dev.updateStatesOnServer(states)
-            self.last_update_time[dev.id] = datetime.now()
-            self.stale_warned[dev.id]     = False
+            self._mark_received(dev)
 
             if self.log_device_updates:
                 log(f"Updated {dev.name} ({len(states)} states)")
@@ -1564,12 +1632,11 @@ class Plugin(indigo.PluginBase):
                 if batt_key != ARRAY_BATTERY_FIELD:
                     self.check_battery_alert(dev, "wind sensor", is_low)
 
-            states.append({'key': 'lastUpdate',   'value': datetime.now().strftime('%Y-%m-%d %H:%M:%S')})
-            states.append({'key': 'deviceOnline', 'value': True})
+            states.append({'key': 'lastUpdate',   'value': self._receipt_time().strftime('%Y-%m-%d %H:%M:%S')})
+            states.append({'key': 'deviceOnline', 'value': self._receipt_is_fresh()})
 
             dev.updateStatesOnServer(states)
-            self.last_update_time[dev.id] = datetime.now()
-            self.stale_warned[dev.id]     = False
+            self._mark_received(dev)
 
             if self.log_device_updates:
                 log(f"Updated {dev.name} ({len(states)} states)")
@@ -1619,12 +1686,11 @@ class Plugin(indigo.PluginBase):
                 if batt_key != ARRAY_BATTERY_FIELD:
                     self.check_battery_alert(dev, "rain sensor", is_low)
 
-            states.append({'key': 'lastUpdate',   'value': datetime.now().strftime('%Y-%m-%d %H:%M:%S')})
-            states.append({'key': 'deviceOnline', 'value': True})
+            states.append({'key': 'lastUpdate',   'value': self._receipt_time().strftime('%Y-%m-%d %H:%M:%S')})
+            states.append({'key': 'deviceOnline', 'value': self._receipt_is_fresh()})
 
             dev.updateStatesOnServer(states)
-            self.last_update_time[dev.id] = datetime.now()
-            self.stale_warned[dev.id]     = False
+            self._mark_received(dev)
 
             if self.log_device_updates:
                 log(f"Updated {dev.name} ({len(states)} states)")
@@ -1651,12 +1717,11 @@ class Plugin(indigo.PluginBase):
             if 'uv' in data:
                 states.append({'key': 'uvIndex', 'value': str(data['uv'])})
 
-            states.append({'key': 'lastUpdate',   'value': datetime.now().strftime('%Y-%m-%d %H:%M:%S')})
-            states.append({'key': 'deviceOnline', 'value': True})
+            states.append({'key': 'lastUpdate',   'value': self._receipt_time().strftime('%Y-%m-%d %H:%M:%S')})
+            states.append({'key': 'deviceOnline', 'value': self._receipt_is_fresh()})
 
             dev.updateStatesOnServer(states)
-            self.last_update_time[dev.id] = datetime.now()
-            self.stale_warned[dev.id]     = False
+            self._mark_received(dev)
 
         except Exception as e:
             log(f"Error updating solar device: {e}", "ERROR")
@@ -1695,12 +1760,11 @@ class Plugin(indigo.PluginBase):
                         states.append({'key': 'batteryLow',   'value': is_low})
                         self.check_battery_alert(dev, f"multi-channel sensor {ch}", is_low)
 
-                    states.append({'key': 'lastUpdate',   'value': datetime.now().strftime('%Y-%m-%d %H:%M:%S')})
-                    states.append({'key': 'deviceOnline', 'value': True})
+                    states.append({'key': 'lastUpdate',   'value': self._receipt_time().strftime('%Y-%m-%d %H:%M:%S')})
+                    states.append({'key': 'deviceOnline', 'value': self._receipt_is_fresh()})
 
                     dev.updateStatesOnServer(states)
-                    self.last_update_time[dev.id] = datetime.now()
-                    self.stale_warned[dev.id]     = False
+                    self._mark_received(dev)
                 except Exception as e:
                     log(f"Error updating multi-channel {ch}: {e}", "ERROR")
                     continue
@@ -1744,12 +1808,11 @@ class Plugin(indigo.PluginBase):
                         batt_pct = battery_to_percent(data[batt_key], batt_key)
                         states.append({'key': 'battery', 'value': batt_pct})
 
-                    states.append({'key': 'lastUpdate',   'value': datetime.now().strftime('%Y-%m-%d %H:%M:%S')})
-                    states.append({'key': 'deviceOnline', 'value': True})
+                    states.append({'key': 'lastUpdate',   'value': self._receipt_time().strftime('%Y-%m-%d %H:%M:%S')})
+                    states.append({'key': 'deviceOnline', 'value': self._receipt_is_fresh()})
 
                     dev.updateStatesOnServer(states)
-                    self.last_update_time[dev.id] = datetime.now()
-                    self.stale_warned[dev.id]     = False
+                    self._mark_received(dev)
                 except Exception as e:
                     log(f"Error updating soil sensor {sensor}: {e}", "ERROR")
                     continue
@@ -1791,12 +1854,11 @@ class Plugin(indigo.PluginBase):
                         states.append({'key': 'batteryLow',   'value': is_low})
                         self.check_battery_alert(dev, f"PM2.5 sensor {sensor}", is_low)
 
-                    states.append({'key': 'lastUpdate',   'value': datetime.now().strftime('%Y-%m-%d %H:%M:%S')})
-                    states.append({'key': 'deviceOnline', 'value': True})
+                    states.append({'key': 'lastUpdate',   'value': self._receipt_time().strftime('%Y-%m-%d %H:%M:%S')})
+                    states.append({'key': 'deviceOnline', 'value': self._receipt_is_fresh()})
 
                     dev.updateStatesOnServer(states)
-                    self.last_update_time[dev.id] = datetime.now()
-                    self.stale_warned[dev.id]     = False
+                    self._mark_received(dev)
                 except Exception as e:
                     log(f"Error updating PM2.5 sensor {sensor}: {e}", "ERROR")
                     continue
@@ -1826,11 +1888,10 @@ class Plugin(indigo.PluginBase):
                         states.append({'key': 'batteryLow', 'value': is_low})
                         self.check_battery_alert(dev, "WH45 air quality sensor", is_low)
                     if states and dev:
-                        states.append({'key': 'lastUpdate',   'value': datetime.now().strftime('%Y-%m-%d %H:%M:%S')})
-                        states.append({'key': 'deviceOnline', 'value': True})
+                        states.append({'key': 'lastUpdate',   'value': self._receipt_time().strftime('%Y-%m-%d %H:%M:%S')})
+                        states.append({'key': 'deviceOnline', 'value': self._receipt_is_fresh()})
                         dev.updateStatesOnServer(states)
-                        self.last_update_time[dev.id] = datetime.now()
-                        self.stale_warned[dev.id]     = False
+                        self._mark_received(dev)
 
         except Exception as e:
             log(f"Error updating PM2.5 devices: {e}", "ERROR")
@@ -1863,12 +1924,11 @@ class Plugin(indigo.PluginBase):
                 states.append({'key': 'batteryLow',   'value': is_low})
                 self.check_battery_alert(dev, "lightning sensor", is_low)
 
-            states.append({'key': 'lastUpdate',   'value': datetime.now().strftime('%Y-%m-%d %H:%M:%S')})
-            states.append({'key': 'deviceOnline', 'value': True})
+            states.append({'key': 'lastUpdate',   'value': self._receipt_time().strftime('%Y-%m-%d %H:%M:%S')})
+            states.append({'key': 'deviceOnline', 'value': self._receipt_is_fresh()})
 
             dev.updateStatesOnServer(states)
-            self.last_update_time[dev.id] = datetime.now()
-            self.stale_warned[dev.id]     = False
+            self._mark_received(dev)
 
         except Exception as e:
             log(f"Error updating lightning device: {e}", "ERROR")
@@ -1889,14 +1949,24 @@ class Plugin(indigo.PluginBase):
                     if not dev:
                         continue
 
-                    leak_value  = str(leak_raw).strip()
-                    leak_status = "Leak Detected" if leak_value == "1" else "No Leak"
+                    leak_value = str(leak_raw).strip()
+                    states     = [{'key': 'sensorNumber', 'value': str(sensor)}]
 
-                    states = [
-                        {'key': 'sensorNumber', 'value': str(sensor)},
-                        {'key': 'leakStatus',   'value': leak_status},
-                        {'key': 'leakDetected', 'value': leak_value == "1"}
-                    ]
+                    # 1 is wet and 0 is dry. Anything else says neither, so the
+                    # last reading stands: it must never clear a leak.
+                    try:
+                        leak_num = float(leak_value)
+                    except ValueError:
+                        leak_num = None
+                    if leak_num in (0, 1):
+                        is_wet = leak_num == 1
+                        states.append({'key': 'leakStatus',   'value': "Leak Detected" if is_wet else "No Leak"})
+                        states.append({'key': 'leakDetected', 'value': is_wet})
+                        self.leak_value_warned[dev.id] = False
+                    elif not self.leak_value_warned.get(dev.id, False):
+                        log(f"[!] {dev.name} sent {leak_value!r}, which is neither wet nor dry "
+                            f"— keeping its last reading", "WARNING")
+                        self.leak_value_warned[dev.id] = True
 
                     if batt_key in data:
                         batt_level = data[batt_key]  # binary 0/1, 0-5 level, or voltage — decoded by name
@@ -1906,12 +1976,11 @@ class Plugin(indigo.PluginBase):
                         states.append({'key': 'batteryLow',   'value': is_low})
                         self.check_battery_alert(dev, f"leak sensor {sensor}", is_low)
 
-                    states.append({'key': 'lastUpdate',   'value': datetime.now().strftime('%Y-%m-%d %H:%M:%S')})
-                    states.append({'key': 'deviceOnline', 'value': True})
+                    states.append({'key': 'lastUpdate',   'value': self._receipt_time().strftime('%Y-%m-%d %H:%M:%S')})
+                    states.append({'key': 'deviceOnline', 'value': self._receipt_is_fresh()})
 
                     dev.updateStatesOnServer(states)
-                    self.last_update_time[dev.id] = datetime.now()
-                    self.stale_warned[dev.id]     = False
+                    self._mark_received(dev)
                 except Exception as e:
                     log(f"Error updating leak sensor {sensor}: {e}", "ERROR")
                     continue
@@ -1968,8 +2037,8 @@ class Plugin(indigo.PluginBase):
             {'key': 'waterLevelMm',  'value': str(round(water_mm, 1))},
             {'key': 'waterLevelPct', 'value': str(round(water_pct, 1))},
             {'key': 'tankHeightMm',  'value': str(int(tank_h))},
-            {'key': 'lastUpdate',    'value': datetime.now().strftime('%Y-%m-%d %H:%M:%S')},
-            {'key': 'deviceOnline',  'value': True}
+            {'key': 'lastUpdate',    'value': self._receipt_time().strftime('%Y-%m-%d %H:%M:%S')},
+            {'key': 'deviceOnline',  'value': self._receipt_is_fresh()}
         ]
 
         # A voltage (about 3.2 V fresh) on the eight-AA span; a value that
@@ -1983,8 +2052,7 @@ class Plugin(indigo.PluginBase):
             self.check_battery_alert(dev, label, is_low)
 
         dev.updateStatesOnServer(states)
-        self.last_update_time[dev.id] = datetime.now()
-        self.stale_warned[dev.id]     = False
+        self._mark_received(dev)
 
         if self.log_device_updates:
             log(f"Updated {dev.name}: {water_pct:.1f}% full ({water_mm:.0f}mm of {tank_h:.0f}mm)")
@@ -2026,11 +2094,10 @@ class Plugin(indigo.PluginBase):
                 states.append({'key': 'temperatureUnit', 'value': get_unit_suffix('temperature', self.temperature_unit)})
 
             if states:
-                states.append({'key': 'lastUpdate',   'value': datetime.now().strftime('%Y-%m-%d %H:%M:%S')})
-                states.append({'key': 'deviceOnline', 'value': True})
+                states.append({'key': 'lastUpdate',   'value': self._receipt_time().strftime('%Y-%m-%d %H:%M:%S')})
+                states.append({'key': 'deviceOnline', 'value': self._receipt_is_fresh()})
                 dev.updateStatesOnServer(states)
-                self.last_update_time[dev.id] = datetime.now()
-                self.stale_warned[dev.id]     = False
+                self._mark_received(dev)
 
         except Exception as e:
             log(f"Error updating WH46 device: {e}", "ERROR")
@@ -2080,12 +2147,11 @@ class Plugin(indigo.PluginBase):
                     if batt_key is not None:
                         states.append({'key': 'battery', 'value': battery_to_percent(batt_raw, batt_key)})
 
-                    states.append({'key': 'lastUpdate',  'value': datetime.now().strftime('%Y-%m-%d %H:%M:%S')})
-                    states.append({'key': 'deviceOnline','value': True})
+                    states.append({'key': 'lastUpdate',  'value': self._receipt_time().strftime('%Y-%m-%d %H:%M:%S')})
+                    states.append({'key': 'deviceOnline','value': self._receipt_is_fresh()})
 
                     dev.updateStatesOnServer(states)
-                    self.last_update_time[dev.id] = datetime.now()
-                    self.stale_warned[dev.id]     = False
+                    self._mark_received(dev)
                 except Exception as e:
                     log(f"Error updating WH52 sensor {sensor}: {e}", "ERROR")
                     continue
@@ -2121,12 +2187,11 @@ class Plugin(indigo.PluginBase):
                 states.append({'key': 'wbgt',     'value': convert_temperature(wbgt_val, self.temperature_unit, self.decimal_places)})
                 states.append({'key': 'wbgtUnit', 'value': get_unit_suffix('temperature', self.temperature_unit)})
 
-            states.append({'key': 'lastUpdate',   'value': datetime.now().strftime('%Y-%m-%d %H:%M:%S')})
-            states.append({'key': 'deviceOnline', 'value': True})
+            states.append({'key': 'lastUpdate',   'value': self._receipt_time().strftime('%Y-%m-%d %H:%M:%S')})
+            states.append({'key': 'deviceOnline', 'value': self._receipt_is_fresh()})
 
             dev.updateStatesOnServer(states)
-            self.last_update_time[dev.id] = datetime.now()
-            self.stale_warned[dev.id]     = False
+            self._mark_received(dev)
 
         except Exception as e:
             log(f"Error updating WN38 device: {e}", "ERROR")
@@ -2180,18 +2245,10 @@ class Plugin(indigo.PluginBase):
                         pass
 
                 # Main Gateway: keep connectionStatus and age fresh every tick.
-                # Three-way: Live (fresh) -> Stale (past the timeout) -> Offline
-                # (no data for 3x the timeout, i.e. the feed has genuinely dropped).
                 if dev.deviceTypeId == DEVICE_TYPE_MAIN:
-                    if age_s > self.stale_timeout * 3:
-                        conn_status = "Offline"
-                    elif stale:
-                        conn_status = "Stale"
-                    else:
-                        conn_status = "Live"
                     try:
                         dev.updateStatesOnServer([
-                            {'key': 'connectionStatus', 'value': conn_status},
+                            {'key': 'connectionStatus', 'value': self._connection_status(age_s)},
                             {'key': 'lastUpdateAgeSec', 'value': age_s}
                         ])
                     except Exception:
@@ -2633,8 +2690,15 @@ class Plugin(indigo.PluginBase):
 
     def refreshAllDevices(self):
         """Menu: Re-process the last received payload to refresh all device states."""
-        if not self.last_data:
-            log("No data received yet — nothing to refresh", "WARNING")
+        if not self._upload_lock.acquire(timeout=REFRESH_LOCK_WAIT):
+            log("An upload is being read at this moment, which refreshes the devices itself "
+                "— nothing more was done")
             return
-        log(f"Refreshing all devices from last received payload ({len(self.last_data)} fields)")
-        self.process_weather_data(self.last_data)
+        try:
+            if not self.last_data:
+                log("No data received yet — nothing to refresh", "WARNING")
+                return
+            log(f"Refreshing all devices from last received payload ({len(self.last_data)} fields)")
+            self.process_weather_data(self.last_data, self.last_data_time)
+        finally:
+            self._upload_lock.release()

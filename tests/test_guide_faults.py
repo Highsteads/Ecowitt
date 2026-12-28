@@ -107,6 +107,7 @@ def fresh_plugin():
     p.stale_warned = {}
     p.battery_alerted = {}
     p.last_data = {}
+    p.leak_value_warned = {}
     p.auto_create = True
     p.device_prefix = "Ecowitt"
     p.include_station_id = False
